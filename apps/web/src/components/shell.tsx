@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { rankingQuery } from "@/lib/ranking-query";
 import { screenQuery } from "@/lib/screener-query";
@@ -42,6 +42,8 @@ export function Header() {
     if (read) void client.prefetchQuery({queryKey: [read[0], user], queryFn: ({signal}) => api(read[1], {signal})});
   }
   const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const [menu, setMenu] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [sessionError, setSessionError] = useState(false);
@@ -67,7 +69,8 @@ export function Header() {
       </nav>
       <div className="top-actions">
         <span className="market-chip"><i/>NSE India</span>
-        <button className="icon-button" type="button" aria-label={resolvedTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={resolvedTheme === "dark" ? "Light theme" : "Dark theme"} onClick={switchTheme}>{resolvedTheme === "dark" ? <Sun size={19}/> : <Moon size={19}/>}</button>
+        {mounted ? <button className="icon-button" type="button" aria-label={resolvedTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={resolvedTheme === "dark" ? "Light theme" : "Dark theme"} onClick={switchTheme}>{resolvedTheme === "dark" ? <Sun size={19}/> : <Moon size={19}/>}</button>
+          : <button className="icon-button" type="button" aria-label="Switch theme" disabled/>}
         {session.data && !usesClerk && <Link className="text-link" href="/account">Account</Link>}
         {session.data
           ? usesClerk ? <ClerkSignOut/> : <Button variant="ghost" onClick={logout} disabled={signingOut}>Sign out</Button>

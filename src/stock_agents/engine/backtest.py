@@ -28,10 +28,11 @@ def _price_matrix(
     conn: Warehouse, start: date, end: date
 ) -> pd.DataFrame:
     rows = conn.execute(
-        """SELECT date, ticker, adj_close
+        """SELECT DISTINCT ON (date, ticker) date, ticker, adj_close
            FROM prices_daily
-           WHERE date BETWEEN ? AND ? AND adj_close IS NOT NULL
-           ORDER BY date""",
+           WHERE date BETWEEN ? AND ? AND adj_close > 0 AND volume > 0
+           ORDER BY date, ticker, (source = 'eodhd') DESC,
+                    (source = 'nse_bhavcopy') DESC, known_date DESC, source""",
         [start, end],
     ).fetchall()
     if not rows:

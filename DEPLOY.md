@@ -75,11 +75,11 @@ Use the project root and activated virtual environment in each terminal. Start o
 
 ### Existing Windows workstation
 
-This workstation's PostgreSQL cluster, Redis persistence and SeaweedFS objects live in previous project installations under the Windows temporary directory. Keep those directories and back them up before any temporary-file cleanup. To bring these same services back after a reboot, activate the project virtual environment and use the following commands only for services that are stopped. Run Redis and SeaweedFS in separate terminals.
+The active PostgreSQL cluster lives on D: in the recovery directory below. The retired cluster under the Windows temporary directory is for recovery only. Redis persistence and SeaweedFS objects still live under the temporary directory. Keep those directories and back them up before any temporary-file cleanup. To bring these same services back after a reboot, activate the project virtual environment and use the following commands only for services that are stopped. Run Redis and SeaweedFS in separate terminals.
 
 ```powershell
-$pgInstall = Join-Path $env:TEMP 'stock-agents-phase1-timescale'
-& "$pgInstall/postgres/bin/pg_ctl.exe" -D "$pgInstall/data" -l "$pgInstall/server.log" -o '-p 55433 -h 127.0.0.1' start
+$pgInstall = 'D:/Projects/AIQuantPlatform/quantora-recovery-20261201'
+& "$pgInstall/pgsql/bin/pg_ctl.exe" -D "$pgInstall/cluster" -l "$pgInstall/postgres.log" start
 
 $redisInstall = Join-Path $env:TEMP 'stock-agents-phase3-redis'
 & "$redisInstall/Redis-8.10.3-Windows-x64-msys2/redis-server.exe" --bind 127.0.0.1 --port 6379 --protected-mode yes --appendonly yes --dir "$redisInstall/data"

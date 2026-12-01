@@ -89,7 +89,7 @@ def parse_feed(payload: bytes, now: datetime):
             if published.tzinfo is None:
                 raise ValueError("Missing timezone")
             published = published.astimezone(UTC)
-            if published < now - timedelta(days=30):
+            if published < now - timedelta(days=7):
                 continue
             if published > now + timedelta(minutes=10):
                 raise ValueError("Future publication date")

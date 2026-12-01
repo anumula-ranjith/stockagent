@@ -67,7 +67,7 @@ def summary(result):
     return clean
 
 
-def run_stage(name, day):
+def run_stage(name, day, *, progress=None):
     settings = load_settings()
     if name == "preflight":
         from stock_agents.jobs.queue import _redis, redis_url
@@ -85,6 +85,11 @@ def run_stage(name, day):
         _redis(redis_url()).incr("quantora:market-generation")
         return {"status": "ok", "cache_refresh_requested": True}
     with warehouse_writer() as conn:
+        if name == "angel_quotes":
+            from stock_agents.ingest.angel_prices import refresh_angel_prices
+            if day != datetime.now(TZ).date():
+                raise ValueError("The live trading date has passed")
+            return refresh_angel_prices(conn, day, progress=progress)
         if name == "reference":
             from stock_agents.ingest.company_reference import refresh_company_reference
             from stock_agents.ingest.screen_indices import refresh_screen_indices

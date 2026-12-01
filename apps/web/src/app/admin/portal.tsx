@@ -135,6 +135,7 @@ export function AdminPortal() {
     {write.isError&&<p role="alert" className={s.error}>{write.error.message}</p>}{message&&<p role="status">{message}</p>}
 
     {(tab==="Overview"||tab==="Pipelines")&&<section className="surface"><h2>Angel One market-data connection</h2>
+      <a className="text-link" href="/od">Run Angel One price update and view stock coverage</a>
 
       <p>{angel.data?.connected?`Connected ${angel.data.account_mask||""} · ${angel.data.stream_ready?"Feed token ready":"Quotes only · reconnect for streaming"} · expires ${format(angel.data.expires_at)}`:"Connection required: enter the current six-digit code from your authenticator."}</p>
 
@@ -182,7 +183,7 @@ export function AdminPortal() {
 
       <form className={`surface ${s.form}`} onSubmit={e=>{e.preventDefault();start();}}><h2>Run a pipeline</h2>
 
-        <label className="field">Pipeline<select value={pipeline} onChange={e=>setPipeline(e.target.value)}>{Object.keys(overview.data?.pipelines??{daily:[]}).map(p=><option key={p} value={p}>{label(p)}</option>)}</select></label>
+        <label className="field">Pipeline<select value={pipeline} onChange={e=>setPipeline(e.target.value)}>{Object.keys(overview.data?.pipelines??{daily:[]}).filter(p=>p!=="angel_live").map(p=><option key={p} value={p}>{label(p)}</option>)}</select></label>
 
         <label className="field">Trading session<input type="date" value={day||overview.data?.latest_session||""} max={overview.data?.latest_session} onChange={e=>setDay(e.target.value)} required/></label>
 

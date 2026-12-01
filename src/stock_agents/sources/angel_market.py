@@ -111,9 +111,11 @@ def _instrument_master(download_day: date) -> dict[str, Instrument]:
     return _index_instruments(rows)
 
 
-def fetch_full_quotes(members: list[str], download_day: date) -> Iterator[tuple[Instrument, dict]]:
+def fetch_full_quotes(members: list[str], download_day: date, *, batch_checked=None) -> Iterator[tuple[Instrument, dict]]:
     master = _instrument_master(download_day)
     mapped = [master[ticker] for ticker in members if ticker in master]
+    if batch_checked:
+        batch_checked(set(members) - {instrument.ticker for instrument in mapped})
     if not mapped:
         return
     with authenticated_client() as client:
@@ -142,6 +144,8 @@ def fetch_full_quotes(members: list[str], download_day: date) -> Iterator[tuple[
                     and row.get("tradingSymbol") == inst.symbol
                 ):
                     yield inst, row
+            if batch_checked:
+                batch_checked(instrument.ticker for instrument in batch.values())
 
 
 @contextmanager

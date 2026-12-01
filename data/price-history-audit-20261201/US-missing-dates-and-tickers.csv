@@ -1,0 +1,237 @@
+ticker,date,reason
+ABMD,2022-12-22,unusable OHLCV or adjusted close
+AET,2018-11-29,no EODHD bar returned
+AET,2018-11-30,no EODHD bar returned
+AET,2018-12-03,no EODHD bar returned
+AGN,2020-05-11,no EODHD bar returned
+AGN,2020-05-12,no EODHD bar returned
+ALXN,2021-07-21,unusable OHLCV or adjusted close
+ANDV,2018-10-01,no EODHD bar returned
+ANSS_old,2025-07-17,unusable OHLCV or adjusted close
+ANSS_old,2025-07-18,no EODHD bar returned
+ANTM,2022-06-28,no EODHD bar returned
+APC_old,2019-08-09,no EODHD bar returned
+ATVI,2023-10-13,no EODHD bar returned
+ATVI,2023-10-16,no EODHD bar returned
+ATVI,2023-10-17,no EODHD bar returned
+ATVI,2023-10-18,no EODHD bar returned
+AVB,2026-08-17,no EODHD bar returned
+AVB,2026-08-18,no EODHD bar returned
+BBT,2019-12-09,no EODHD bar returned
+BCR,2017-12-29,no EODHD bar returned
+BCR,2018-01-02,no EODHD bar returned
+BCR,2018-01-03,no EODHD bar returned
+BHGE,2019-10-18,no EODHD bar returned
+BIIB,2020-11-06,no EODHD bar returned
+BIIB,2023-06-09,no EODHD bar returned
+BK,2026-05-21,no EODHD bar returned
+BMS,2019-06-11,no EODHD bar returned
+CA_old,2018-11-06,no EODHD bar returned
+CBS,2019-12-05,no EODHD bar returned
+CDAY,2024-02-01,no EODHD bar returned
+CELG,2019-11-21,no EODHD bar returned
+CERN,2022-06-08,unusable OHLCV or adjusted close
+COH,2017-10-31,no EODHD bar returned
+COL,2018-11-27,no EODHD bar returned
+COL,2018-11-28,no EODHD bar returned
+COL,2018-11-29,no EODHD bar returned
+COL,2018-11-30,no EODHD bar returned
+COL,2018-12-03,no EODHD bar returned
+CSRA_old,2018-04-04,no EODHD bar returned
+CTLT,2024-12-18,no EODHD bar returned
+CTLT,2024-12-19,no EODHD bar returned
+CTLT,2024-12-20,no EODHD bar returned
+CTLT,2024-12-23,no EODHD bar returned
+CTRA,2026-05-07,unusable OHLCV or adjusted close
+CTXS,2022-09-30,no EODHD bar returned
+CTXS,2022-10-03,no EODHD bar returned
+CXO,2021-01-19,unusable OHLCV or adjusted close
+CXO,2021-01-20,no EODHD bar returned
+CXO,2021-01-21,no EODHD bar returned
+DAY,2026-02-05,no EODHD bar returned
+DAY,2026-02-06,no EODHD bar returned
+DAY,2026-02-09,no EODHD bar returned
+DFS,2017-09-01,unusable OHLCV or adjusted close
+DFS,2017-09-07,unusable OHLCV or adjusted close
+DFS,2025-05-19,no EODHD bar returned
+DISCA,2022-04-11,no EODHD bar returned
+DISCK,2022-04-11,no EODHD bar returned
+DRE,2022-10-03,unusable OHLCV or adjusted close
+EA,2026-08-05,no EODHD bar returned
+EQR,2026-08-18,no EODHD bar returned
+ESRX,2018-12-21,no EODHD bar returned
+ESRX,2018-12-24,no EODHD bar returned
+ETFC,2020-10-02,unusable OHLCV or adjusted close
+ETFC,2020-10-05,no EODHD bar returned
+ETFC,2020-10-06,no EODHD bar returned
+ETFC,2020-10-07,no EODHD bar returned
+EVHC,2018-10-11,no EODHD bar returned
+FDXF,2026-05-26,unusable OHLCV or adjusted close
+FI,2025-11-11,no EODHD bar returned
+FLIR,2021-05-14,unusable OHLCV or adjusted close
+FRC,2023-05-02,unusable OHLCV or adjusted close
+FRC,2023-05-03,no EODHD bar returned
+FRC,2023-05-04,no EODHD bar returned
+FTV,2019-10-23,no EODHD bar returned
+FTV,2023-04-06,no EODHD bar returned
+GGP,2018-08-28,no EODHD bar returned
+HAR,2017-03-13,no EODHD bar returned
+HAR,2017-03-14,no EODHD bar returned
+HAR,2017-03-15,no EODHD bar returned
+HAR,2017-03-16,no EODHD bar returned
+HES,2025-07-18,unusable OHLCV or adjusted close
+HES,2025-07-21,no EODHD bar returned
+HES,2025-07-22,no EODHD bar returned
+HES,2025-07-23,no EODHD bar returned
+HLT,2023-04-06,no EODHD bar returned
+HOLX,2026-04-07,unusable OHLCV or adjusted close
+HOLX,2026-04-08,no EODHD bar returned
+HOLX,2026-04-09,no EODHD bar returned
+HRS,2019-07-01,no EODHD bar returned
+HWM,2016-12-01,unusable OHLCV or adjusted close
+HWM,2016-12-02,unusable OHLCV or adjusted close
+HWM,2016-12-05,unusable OHLCV or adjusted close
+HWM,2016-12-06,unusable OHLCV or adjusted close
+HWM,2016-12-07,unusable OHLCV or adjusted close
+HWM,2016-12-08,unusable OHLCV or adjusted close
+HWM,2016-12-09,unusable OHLCV or adjusted close
+HWM,2016-12-12,unusable OHLCV or adjusted close
+HWM,2016-12-13,unusable OHLCV or adjusted close
+HWM,2016-12-14,unusable OHLCV or adjusted close
+HWM,2016-12-15,unusable OHLCV or adjusted close
+HWM,2016-12-16,unusable OHLCV or adjusted close
+HWM,2016-12-19,unusable OHLCV or adjusted close
+HWM,2016-12-20,unusable OHLCV or adjusted close
+HWM,2016-12-21,unusable OHLCV or adjusted close
+HWM,2016-12-22,unusable OHLCV or adjusted close
+INFO_old1,2022-02-28,no EODHD bar returned
+INFO_old1,2022-03-01,no EODHD bar returned
+INFO_old1,2022-03-02,no EODHD bar returned
+INVH,2017-01-31,unusable OHLCV or adjusted close
+IPG,2025-11-28,no EODHD bar returned
+JEC,2019-12-10,no EODHD bar returned
+JNPR,2025-07-02,unusable OHLCV or adjusted close
+JNPR,2025-07-03,no EODHD bar returned
+JNPR,2025-07-07,no EODHD bar returned
+JNPR,2025-07-08,no EODHD bar returned
+JNPR,2025-07-09,no EODHD bar returned
+K,2025-12-11,no EODHD bar returned
+KSU,2021-12-14,unusable OHLCV or adjusted close
+KVUE,2026-11-02,no EODHD bar returned
+KVUE,2026-11-03,no EODHD bar returned
+KVUE,2026-11-04,no EODHD bar returned
+LB,2021-08-03,no EODHD bar returned
+LLL,2019-07-01,no EODHD bar returned
+LLTC,2017-03-13,no EODHD bar returned
+LUK,2018-05-24,no EODHD bar returned
+MJN,2017-06-15,no EODHD bar returned
+MJN,2017-06-16,no EODHD bar returned
+MJN,2017-06-19,no EODHD bar returned
+MMC,2026-01-14,no EODHD bar returned
+MON,2018-06-07,no EODHD bar returned
+MRO,2024-11-25,no EODHD bar returned
+MRO,2024-11-26,no EODHD bar returned
+MXIM,2021-08-26,no EODHD bar returned
+MXIM,2021-08-27,no EODHD bar returned
+MXIM,2021-08-30,no EODHD bar returned
+NBL,2020-10-05,unusable OHLCV or adjusted close
+NBL,2020-10-06,unusable OHLCV or adjusted close
+NBL,2020-10-12,unusable OHLCV or adjusted close
+NFX_old,2019-02-14,no EODHD bar returned
+NFX_old,2019-02-15,no EODHD bar returned
+NLSN,2022-10-12,unusable OHLCV or adjusted close
+PARA,2025-08-07,no EODHD bar returned
+PCLN,2018-02-27,unusable OHLCV or adjusted close
+PSKY,2026-10-06,no EODHD bar returned
+PSKY,2026-10-07,no EODHD bar returned
+PSKY,2026-10-08,no EODHD bar returned
+PSKY,2026-10-09,no EODHD bar returned
+PSKY,2026-10-12,no EODHD bar returned
+PSKY,2026-10-13,no EODHD bar returned
+PSKY,2026-10-14,no EODHD bar returned
+PSKY,2026-10-15,no EODHD bar returned
+PX,2018-10-31,no EODHD bar returned
+PXD,2024-05-03,no EODHD bar returned
+PXD,2024-05-06,no EODHD bar returned
+PXD,2024-05-07,no EODHD bar returned
+PXD,2024-05-08,no EODHD bar returned
+RAI,2017-07-25,no EODHD bar returned
+RAI,2017-07-26,no EODHD bar returned
+RE,2023-07-10,no EODHD bar returned
+RHT,2019-07-09,no EODHD bar returned
+RHT,2019-07-10,no EODHD bar returned
+RHT,2019-07-11,no EODHD bar returned
+RHT,2019-07-12,no EODHD bar returned
+RHT,2019-07-15,no EODHD bar returned
+RTN,2020-04-03,no EODHD bar returned
+RTN,2020-04-06,no EODHD bar returned
+SATS,2026-06-24,no EODHD bar returned
+SBNY,2023-03-13,no EODHD bar returned
+SBNY,2023-03-14,no EODHD bar returned
+SBNY,2023-03-15,no EODHD bar returned
+SCG,2019-01-02,no EODHD bar returned
+SE,2017-02-27,no EODHD bar returned
+SE,2017-02-28,no EODHD bar returned
+SIVB,2023-03-10,no EODHD bar returned
+SIVB,2023-03-13,no EODHD bar returned
+SIVB,2023-03-14,no EODHD bar returned
+SIVB,2023-03-15,no EODHD bar returned
+SNI,2018-03-07,no EODHD bar returned
+SPLS_old,2017-09-13,no EODHD bar returned
+SPLS_old,2017-09-14,no EODHD bar returned
+SPLS_old,2017-09-15,no EODHD bar returned
+SPLS_old,2017-09-18,no EODHD bar returned
+SRCL,2017-09-07,unusable OHLCV or adjusted close
+STI,2019-12-09,no EODHD bar returned
+STJ,2017-01-05,no EODHD bar returned
+SYMC,2019-11-05,no EODHD bar returned
+TIF,2021-01-07,unusable OHLCV or adjusted close
+TMK,2019-08-09,no EODHD bar returned
+TSO,2017-08-01,no EODHD bar returned
+TSS,2019-09-18,no EODHD bar returned
+TSS,2019-09-19,no EODHD bar returned
+TSS,2019-09-20,no EODHD bar returned
+TSS,2019-09-23,no EODHD bar returned
+TWTR,2022-10-28,no EODHD bar returned
+TWTR,2022-10-31,no EODHD bar returned
+TWTR,2022-11-01,no EODHD bar returned
+TWX,2018-06-18,no EODHD bar returned
+TWX,2018-06-19,no EODHD bar returned
+TWX,2018-06-20,no EODHD bar returned
+UA-C,2016-12-07,no EODHD bar returned
+VAR,2021-04-15,unusable OHLCV or adjusted close
+VAR,2021-04-16,no EODHD bar returned
+VAR,2021-04-19,no EODHD bar returned
+VAR,2021-04-20,no EODHD bar returned
+VIAB,2019-12-05,no EODHD bar returned
+VICI,2017-10-30,no EODHD bar returned
+VICI,2017-11-24,no EODHD bar returned
+VICI,2017-12-28,no EODHD bar returned
+VRT,2018-08-03,unusable OHLCV or adjusted close
+VRT,2018-08-08,unusable OHLCV or adjusted close
+VRT,2018-08-20,unusable OHLCV or adjusted close
+VRT,2018-09-13,unusable OHLCV or adjusted close
+VRT,2019-02-28,unusable OHLCV or adjusted close
+VRT,2019-04-18,unusable OHLCV or adjusted close
+VRT,2019-06-17,unusable OHLCV or adjusted close
+VRT,2019-10-29,unusable OHLCV or adjusted close
+VRT,2019-11-07,unusable OHLCV or adjusted close
+VRT,2019-11-11,unusable OHLCV or adjusted close
+VRT,2019-11-27,unusable OHLCV or adjusted close
+VRT,2019-11-29,unusable OHLCV or adjusted close
+WBA,2025-08-28,unusable OHLCV or adjusted close
+WBD,2026-10-06,no EODHD bar returned
+WCG,2020-01-24,no EODHD bar returned
+WCG,2020-01-27,no EODHD bar returned
+WCG,2020-01-28,no EODHD bar returned
+WFM,2017-08-28,no EODHD bar returned
+WFM,2017-08-29,no EODHD bar returned
+WLTW,2022-01-10,no EODHD bar returned
+WRK,2024-07-08,no EODHD bar returned
+XL,2018-09-12,no EODHD bar returned
+XL,2018-09-13,no EODHD bar returned
+XL,2018-09-14,no EODHD bar returned
+XL,2018-09-17,no EODHD bar returned
+XLNX,2022-02-14,no EODHD bar returned
+XLNX,2022-02-15,no EODHD bar returned
+YHOO,2017-06-19,no EODHD bar returned

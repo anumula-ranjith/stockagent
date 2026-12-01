@@ -30,6 +30,7 @@ def blocking_runs():
 
 
 PIPELINES = {
+    "angel_live": ("angel_quotes", "publish"),
     "daily": ("preflight", "reference", "eod", "providers", "insider", "short_selling", "news", "sentiment", "validate", "scores", "publish"),
     "prices": ("preflight", "eod", "validate", "scores", "publish"),
     "reference": ("preflight", "reference", "publish"),
@@ -76,7 +77,10 @@ class PipelineBusy(Exception):
 def submit(pipeline, day, key, *, user_id=None, trigger="manual", parent_id=None):
     if pipeline not in PIPELINES:
         raise ValueError("Unsupported pipeline")
-    if day > latest_session() or day < latest_session() - timedelta(days=31):
+    if pipeline == "angel_live":
+        if day != datetime.now(TZ).date():
+            raise ValueError("Live quotes require today's India trading date")
+    elif day > latest_session() or day < latest_session() - timedelta(days=31):
         raise ValueError("Choose a completed trading session within the last 31 days")
     if market_calendar().valid_days(day, day).empty:
         raise ValueError("Choose an NSE trading session")
@@ -198,7 +202,13 @@ def execute(run_id):
                 stages.append(stage)
                 set_run(run_id, stages=stages)
                 try:
-                    result = run_stage(name, row["trade_date"])
+                    if name == "angel_quotes":
+                        def progress(snapshot):
+                            stage["result"] = snapshot
+                            set_run(run_id, stages=stages, heartbeat_at=datetime.now(UTC))
+                        result = run_stage(name, row["trade_date"], progress=progress)
+                    else:
+                        result = run_stage(name, row["trade_date"])
                     state = result.get("status", "ok")
                     if state == "awaiting_quota":
                         retry_at = datetime.fromisoformat(result["retry_at"])

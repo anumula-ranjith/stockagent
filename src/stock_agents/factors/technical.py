@@ -11,6 +11,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+from stock_agents.common.price_basis import indicator_closes
 from stock_agents.storage.warehouse import Warehouse
 
 
@@ -23,17 +24,19 @@ def _prices_pivot(
     """
     cutoff = asof - timedelta(days=lookback_days)
     rows = conn.execute(
-        """SELECT date, ticker, adj_close
+        """SELECT DISTINCT ON (date, ticker) date, ticker, close, adj_close, source
            FROM prices_daily
            WHERE date BETWEEN ? AND ?
              AND known_date <= ?
-             AND adj_close IS NOT NULL
-           ORDER BY date""",
+             AND (adj_close IS NOT NULL OR (source='angel_one' AND close>0 AND volume>0))
+           ORDER BY date, ticker, (source='nse_bhavcopy' AND adj_close IS NOT NULL) DESC, (source='angel_one') DESC, (source='eodhd') DESC,
+                    known_date DESC, source""",
         [cutoff, asof, asof],
     ).fetchall()
     if not rows:
         return pd.DataFrame()
-    df = pd.DataFrame(rows, columns=["date", "ticker", "adj_close"])
+    df = pd.DataFrame(rows, columns=["date", "ticker", "close", "adj_close", "source"])
+    df["adj_close"] = indicator_closes(df)
     return df.pivot(index="date", columns="ticker", values="adj_close").sort_index()
 
 

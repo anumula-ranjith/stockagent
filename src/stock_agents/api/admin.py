@@ -104,7 +104,7 @@ async def angel_connect(body: AngelCodeInput, request: Request, user: AdminUser,
 
 class RunInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    pipeline: Literal["daily", "prices", "reference", "providers", "news", "scores", "validate"]
+    pipeline: Literal["angel_live", "daily", "prices", "reference", "providers", "news", "scores", "validate"]
     trade_date: date | None = None
     idempotency_key: UUID
 
@@ -157,10 +157,13 @@ def row_out(row):
 
 
 @router.get("/runs")
-async def runs(user: AdminUser, session: Session, offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
+async def runs(user: AdminUser, session: Session, pipeline: Literal["angel_live"] | None = None, offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
                status: Literal["queued", "running", "retrying", "success", "partial", "failed", "cancelled"] | None = None):
     query = select(PipelineRun)
     count = select(func.count()).select_from(PipelineRun)
+    if pipeline:
+        query = query.where(PipelineRun.pipeline == pipeline)
+        count = count.where(PipelineRun.pipeline == pipeline)
     if status:
         query = query.where(PipelineRun.status == status)
         count = count.where(PipelineRun.status == status)
@@ -179,7 +182,8 @@ async def run_detail(run_id: UUID, user: AdminUser, session: Session):
 @router.post("/runs", status_code=202)
 async def run_pipeline(body: RunInput, request: Request, user: AdminUser, session: Session):
     try:
-        result = await run_in_threadpool(submit, body.pipeline, body.trade_date or latest_session(),
+        day = body.trade_date or (datetime.now(TZ).date() if body.pipeline == "angel_live" else latest_session())
+        result = await run_in_threadpool(submit, body.pipeline, day,
                                         f"manual:{user.id}:{body.idempotency_key}", user_id=user.id)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None

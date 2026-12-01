@@ -5,7 +5,7 @@ import { StockActions } from "@/components/stock-actions";
 import { ArrowUpRight } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { PageTitle, SignInNotice, State } from "@/components/presentation";
 import { useSession } from "@/components/providers";
 import { api, ApiError, type HistoryPoint, type NewsItem, type PriceBar, type UniverseRow } from "@/lib/api";
@@ -23,12 +23,18 @@ const PriceChart = dynamic(() => import("@/components/price-chart"), { ssr: fals
 const HistoryChart = dynamic(() => import("@/components/research-charts").then(module => module.HistoryChart), {
   ssr: false, loading: () => <State>Loading score chart…</State>,
 });
+// During hydration the shared query cache may already contain a session or prices.
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
+
 const periods = [[90, "3M"], [365, "1Y"], [1095, "3Y"], [3650, "All"]] as const;
 const safeUrl = (value?: string | null) => !!value && /^https?:\/\//i.test(value) ? value : null;
 
 export function StockDetail({ ticker, periods: inputs, rules, settings, asof, screen }: {
   ticker: string; periods: Periods; rules: ChartRules; settings?: Settings; asof?: string; screen?: ScreenFilters;
 }) {
+  const hydrated = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
   const [days, setDays] = useState<number>(365);
   const [chartPeriods, setChartPeriods] = useState(inputs);
   const [chartRules, setChartRules] = useState(rules);
@@ -92,6 +98,7 @@ export function StockDetail({ ticker, periods: inputs, rules, settings, asof, sc
         <Link href={href(row.ticker)} target="_blank" rel="noopener noreferrer"><strong>{row.ticker}</strong>{row.company_name && <span>{row.company_name}</span>}
           {row.sector&&<span>{row.sector}</span>}</Link><StockActions ticker={row.ticker}/></li>)}</ul>}
     </form>}>NSE equity research</PageTitle>
+    {hydrated ? <>
     <div className="surface" id="prices">
       <div className="surface-top"><h2 className="section-title">Price history</h2><div className="tabs" aria-label="Price range">{periods.filter(([value])=>source!=="angel" || value!==1095).map(([value, label]) => tab(value, label))}</div></div>
       {session.data && <div className="surface-top"><LatestQuote ticker={ticker}/><label className="field">Candle source<select value={source} onChange={event=>setSource(event.target.value)}><option value="warehouse">Local price history</option><option value="angel">Angel One · 2 years</option></select></label></div>}
@@ -153,5 +160,6 @@ export function StockDetail({ ticker, periods: inputs, rules, settings, asof, sc
           </tr>)}</tbody></table>
         </div>}
     </div>
+    </> : <State>Loading stock details…</State>}
   </div>;
 }

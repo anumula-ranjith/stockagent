@@ -51,12 +51,14 @@ def main() -> int:
     if args.service == "object-store":
         return object_store(args)
     if args.service in {"web", "web-dev"}:
+        configured_web = os.environ.get("QUANTORA_WEB_DIR") or dotenv_values(ROOT / ".env").get("QUANTORA_WEB_DIR")
+        web = (ROOT / configured_web).resolve() if configured_web else WEB
         node = shutil.which("node")
-        next_cli = WEB / "node_modules/next/dist/bin/next"
+        next_cli = web / "node_modules/next/dist/bin/next"
         if not node or not next_cli.is_file():
             raise SystemExit("Install Node and run pnpm install --frozen-lockfile in apps/web.")
         mode = "start" if args.service == "web" else "dev"
-        return subprocess.call([node, str(next_cli), mode, "-H", "127.0.0.1", "-p", "3001"], cwd=WEB)
+        return subprocess.call([node, str(next_cli), mode, "-H", "127.0.0.1", "-p", "3001"], cwd=web)
     if args.service == "prepare":
         from stock_agents.cli import main as cli
         from stock_agents.storage.s3 import ensure_bucket

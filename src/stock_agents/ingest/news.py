@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from stock_agents.common.logging import get_logger
 from stock_agents.sources.eodhd import EODHDAccountError, EODHDClient
@@ -34,6 +34,7 @@ def ingest_news(
         wanted = set(tickers)
         univ = [(t, s) for t, s in univ if t in wanted]
     today = date.today()
+    cutoff = datetime.now(UTC) - timedelta(days=7)
     inserted = 0
     failures = 0
     def fetch(member):
@@ -66,6 +67,10 @@ def ingest_news(
                     ts = datetime.fromisoformat(published[:19])
                 except Exception:
                     continue
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=UTC)
+            if ts < cutoff:
+                continue
             rows.append(
                 (
                     news_id,
