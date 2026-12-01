@@ -2,6 +2,7 @@
 
 from datetime import date
 from time import monotonic
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import or_, select
@@ -13,6 +14,8 @@ from stock_agents.common.snapshot_cache import SnapshotCache
 from stock_agents.engine.ranker import RankSettings, to_payload
 from stock_agents.engine.ranker_inputs import snapshot_inputs
 from stock_agents.engine.ranker_replay import Replay
+from stock_agents.ingest.screen_indices import INDEX_FILES
+from stock_agents.engine.rank_universe import UniverseSelection, universe_metadata
 from stock_agents.engine.stock_analysis import stock_analysis
 from stock_agents.storage.postgres import JobRun
 from stock_agents.storage.warehouse import connect
@@ -42,11 +45,31 @@ def _snapshot_date(asof: date | None):
     return asof
 
 
+_universe_cache = SnapshotCache()
+
+
+def _universe_metadata(asof):
+    with connect(read_only=True) as conn:
+        return universe_metadata(conn, asof)
+
+
 @router.post("/snapshot")
-def tuned_snapshot(settings: RankSettings, _user: CurrentUser, asof: date | None = None):
+def tuned_snapshot(
+    settings: RankSettings, _user: CurrentUser, asof: date | None = None,
+    universe_filters: bool = False, index_code: str = "NIFTY500",
+    cap: Literal["", "large", "mid", "small"] = "", industry: str = "", fo_only: bool = False,
+):
     asof = _snapshot_date(asof)
     raw, price_date = _cached_inputs(asof, int(monotonic() // 120))
-    return to_payload(raw, settings, asof, price_date)
+    if not (universe_filters or index_code != "NIFTY500" or cap or industry or fo_only):
+        return to_payload(raw, settings, asof, price_date)
+    groups, industries = _universe_cache.get(asof, lambda: _universe_metadata(asof))
+    options = {"NIFTY500": "Nifty 500", **{c: spec[0] for c, spec in INDEX_FILES.items() if c in groups}}
+    industry_options = sorted({industries[t] for t in raw.index if t in industries})
+    selection = UniverseSelection(index_code=index_code, cap=cap, industry=industry, fo_only=fo_only)
+    eligible = selection.eligible(raw.index, groups, industries)
+    payload = to_payload(raw.loc[raw.index.isin(eligible)], settings, asof, price_date)
+    return {**payload, "index_options": options, "industries": industry_options}
 
 
 @router.post("/stock/{ticker}")
