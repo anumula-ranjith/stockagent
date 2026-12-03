@@ -28,6 +28,7 @@ from stock_agents.api.schemas import (
     EmailTokenRequest,
     RegisterRequest,
     ResetPasswordRequest,
+    UsernameRequest,
 )
 from stock_agents.common.mail import MailDeliveryError, send_account_email
 from stock_agents.storage.postgres import AccountToken, User
@@ -121,6 +122,7 @@ async def register(request: Request, response: Response, body: RegisterRequest, 
         return AuthMessage(message=REGISTER_MESSAGE)
     user = User(
         email=email,
+        username=body.username.lower() if body.username else None,
         hashed_pwd=await run_in_threadpool(passwords.hash, body.password.get_secret_value()),
         is_admin=False,
         email_verified=False,
@@ -130,11 +132,34 @@ async def register(request: Request, response: Response, body: RegisterRequest, 
         await session.flush()
     except IntegrityError:
         await session.rollback()
+        if body.username and not await session.scalar(select(User.id).where(func.lower(User.email) == email)):
+            if await session.scalar(select(User.id).where(User.username == body.username.lower())):
+                raise HTTPException(409, "This username is already taken.") from None
+            raise
         return AuthMessage(message=REGISTER_MESSAGE)
     await issue_link(session, user, "verify_email")
     audit(session, request, str(user.id), "public_register", {"email": email})
     await session.commit()
     return AuthMessage(message=REGISTER_MESSAGE)
+
+
+@router.post("/account/username", response_model=AuthMessage)
+async def claim_username(request: Request, body: UsernameRequest, user: CurrentUser, session: Session):
+    require_password_provider()
+    username = body.username.lower()
+    saved = await session.scalar(
+        select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)
+    )
+    if saved.username and saved.username != username:
+        raise HTTPException(409, "This account already has a username.")
+    saved.username = username
+    audit(session, request, str(saved.id), "account.username", {})
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(409, "This username is already taken.") from None
+    return AuthMessage(message="Username saved.")
 
 
 @router.post("/resend-verification", status_code=202, response_model=AuthMessage)

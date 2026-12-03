@@ -1,0 +1,10 @@
+{
+  "prior-members.csv": "https://raw.githubusercontent.com/aditya-jha/nse-historical-membership/main/index_history/data/index_membership_history.csv",
+  "CML76967.pdf": "https://nsearchives.nseindia.com/content/circulars/CML76967.pdf",
+  "actions-27-08-2025.json": "https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date=27-08-2025&to_date=31-12-2025",
+  "actions-01-01-2026.json": "https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date=01-01-2026&to_date=30-04-2026",
+  "actions-01-05-2026.json": "https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date=01-05-2026&to_date=30-09-2026",
+  "actions-01-10-2026.json": "https://www.nseindia.com/api/corporates-corporateActions?index=equities&from_date=01-10-2026&to_date=02-12-2026",
+  "NIFTY100": "https://stockviz.github.io/reports01/index/analysis/rp-NIFTY100.html",
+  "NIFTY500": "https://stockviz.github.io/reports01/index/analysis/rp-NIFTY500.html"
+}

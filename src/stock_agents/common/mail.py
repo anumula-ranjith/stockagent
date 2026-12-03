@@ -3,6 +3,7 @@
 import smtplib
 import ssl
 from email.message import EmailMessage
+from ipaddress import IPv4Address, IPv4Network
 from urllib.parse import urlsplit
 
 from stock_agents.common.config import load_settings
@@ -10,6 +11,16 @@ from stock_agents.common.config import load_settings
 
 class MailDeliveryError(RuntimeError):
     pass
+
+
+def _local_mail_link_host(host: str | None) -> bool:
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        return True
+    try:
+        address = IPv4Address(host or "")
+    except ValueError:
+        return False
+    return any(address in IPv4Network(network) for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
 
 def send_account_email(recipient: str, purpose: str, token: str) -> None:
@@ -26,7 +37,7 @@ def send_account_email(recipient: str, purpose: str, token: str) -> None:
         or (
             parsed.scheme != "https"
             and not (
-                parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+                parsed.scheme == "http" and _local_mail_link_host(parsed.hostname)
             )
         )
     ):

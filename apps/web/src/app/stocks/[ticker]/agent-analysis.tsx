@@ -27,7 +27,7 @@ type Result = {
 
 const number = new Intl.NumberFormat("en-IN",{maximumFractionDigits:2});
 const signed = (n:number) => (n>0?"+":"")+n.toFixed(1);
-const score = (n:number|null) => n==null?"—":n.toFixed(1);
+const score = (n:number|null) => n==null?"—":n.toFixed(0);
 const percent = (n:number) => number.format(100*n)+"%";
 const title = (key:string) => key.replaceAll("_"," ").replace(/^./,v=>v.toUpperCase());
 function rawValue(f:Factor) {
@@ -76,7 +76,7 @@ function FactorDetails({result}:{result:AgentResult}) {
   </details>;
 }
 function AgentCard({result,comparison}:{result:AgentResult;comparison:boolean}) {
-  return <article className={s.agent}>
+  return <article className={s.agent} data-agent={result.agent}>
     <div className={s.heading}><div><h3>{agentLabels[result.agent]}</h3>
       <span>{result.rank==null?"Unranked":"Rank "+result.rank+" of "+result.peers}</span></div>
       <div className={s.score}><strong>{score(result.score)}</strong><small>/ 100</small></div></div>

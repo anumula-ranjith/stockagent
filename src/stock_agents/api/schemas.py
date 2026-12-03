@@ -7,7 +7,7 @@ generate (openapi.json -> openapi-typescript -> api.ts).
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
 
@@ -167,13 +167,22 @@ class JobStatusOut(BaseModel):
 
 
 # -------------------------------------------------------------------- auth
+Username = Annotated[str, Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$")]
+
+
+class UsernameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: Username
+
+
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: EmailStr | Username
     password: SecretStr
 
 
 class SignupRequest(BaseModel):
     email: EmailStr
+    username: Username | None = None
     password: SecretStr | None = None
     clerk_subject: str | None = Field(None, min_length=1, max_length=255)
     is_admin: bool = False
@@ -186,6 +195,7 @@ class TokenResponse(BaseModel):
 
 
 class UserOut(BaseModel):
+    username: str | None = None
     id: str
     email: str
     is_admin: bool = False
@@ -198,6 +208,7 @@ class EmailRequest(BaseModel):
 
 
 class RegisterRequest(EmailRequest):
+    username: Username | None = None
     password: SecretStr = Field(min_length=12, max_length=256)
 
 

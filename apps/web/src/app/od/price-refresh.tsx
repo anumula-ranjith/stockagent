@@ -7,6 +7,7 @@ import { useSession } from "@/components/providers";
 import { State, SignInNotice } from "@/components/presentation";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { FactorCoverage } from "./factor-coverage";
 
 type Quote = {ticker: string; state: string; price: number | null; time: string | null};
 type Snapshot = {
@@ -86,6 +87,7 @@ function RefreshPanel({user}: {user: string}) {
       {" "}<Link href="/admin" className="text-link">Manage connection</Link>
       {start.isError && <State error>{start.error.message}</State>}
     </section>
+    <FactorCoverage user={user}/>
     {latest.isError && <State error>{latest.error.message}</State>}
     {latest.isPending ? <State>Loading latest run…</State> : !run ? <State>No manual price refresh recorded yet.</State> :
       <section className="surface chart-pad">

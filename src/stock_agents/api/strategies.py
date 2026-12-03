@@ -1,0 +1,446 @@
+"""Account-owned crossover strategies and portfolio research candidates."""
+
+import json
+from datetime import date
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException
+from fastapi.encoders import jsonable_encoder
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from stock_agents.api.auth import CurrentUser
+from stock_agents.api.screener import cached_history, load_history
+from stock_agents.common.strategy_mail import selected_signals_message
+from stock_agents.common.config import load_settings
+from stock_agents.common.mail import MailDeliveryError, deliver_message
+from stock_agents.engine.daily_picks import TRADED, closed_through
+from stock_agents.engine.strategies import (
+    StrategyConfig,
+    capture,
+    scan,
+    send_batch,
+    through,
+)
+from stock_agents.storage.warehouse import connect
+
+router = APIRouter(prefix="/strategies", tags=["strategies"])
+
+
+class StrategyInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=80)
+    config: StrategyConfig = Field(default_factory=StrategyConfig)
+    enabled: bool = True
+    email_enabled: bool = False
+    email_recipient: EmailStr | None = Field(None, max_length=320)
+    run_hour: int = Field(19, ge=16, le=23)
+    run_minute: int = Field(0, ge=0, le=59)
+    portfolio_id: UUID | None = None
+    portfolio_signal: str = Field("extreme_buy", pattern="^(buy|extreme_buy)$")
+
+
+class StrategyEmail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    recipient: EmailStr | None = Field(None, max_length=320)
+
+
+class DailyAlertRecipients(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    recipients: list[EmailStr]
+
+
+def owned(conn, strategy_id, user, *, lock=False):
+    row = (
+        conn.execute(
+            "SELECT * FROM strategies WHERE id=? AND user_id=?" + (" FOR UPDATE" if lock else ""),
+            [str(strategy_id), user.id],
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        raise HTTPException(404, "Strategy not found")
+    return row
+
+
+def validate_destination(conn, body, user):
+    if (
+        body.portfolio_id
+        and not conn.execute(
+            "SELECT 1 FROM portfolio_accounts WHERE id=? AND user_id=?",
+            [str(body.portfolio_id), user.id],
+        ).scalar()
+    ):
+        raise HTTPException(404, "Portfolio not found")
+    if body.email_enabled and not user.email_verified:
+        raise HTTPException(422, "Verify your account email before enabling strategy emails")
+
+
+def company_names(conn, result):
+    names = dict(conn.execute("SELECT ticker,company_name FROM company_reference").all())
+    return {
+        **result,
+        "rows": [{**r, "company_name": names.get(r["ticker"])} for r in result["rows"]],
+        **(
+            {
+                "ranked_universe": [
+                    {**r, "company_name": names.get(r["ticker"])} for r in result["ranked_universe"]
+                ]
+            }
+            if "ranked_universe" in result
+            else {}
+        ),
+    }
+
+
+@router.get("")
+def list_strategies(user: CurrentUser):
+    with connect(read_only=True) as conn:
+        rows = (
+            conn.execute(
+                """SELECT s.*, b.asof,b.emailed_at,b.email_error,b.saved_at,
+            jsonb_array_length(b.result->'rows') AS matches
+            FROM strategies s LEFT JOIN LATERAL (
+                SELECT * FROM strategy_batches WHERE strategy_id=s.id AND revision=s.revision
+                ORDER BY asof DESC LIMIT 1) b ON true
+            WHERE s.user_id=? ORDER BY s.created_at,s.id""",
+                [user.id],
+            )
+            .mappings()
+            .all()
+        )
+    settings = load_settings()
+    return {
+        "strategies": [dict(r) for r in rows],
+        "email_recipient": user.email,
+        "email_ready": bool(settings.env("EMAIL") and settings.env("EMAIL_PASSWORD")),
+    }
+
+
+@router.put("/{strategy_id}/daily-alert-recipients")
+def save_daily_alert_recipients(strategy_id: UUID, body: DailyAlertRecipients, user: CurrentUser):
+    recipients = list(dict.fromkeys(address.lower() for address in body.recipients))
+    with connect() as conn:
+        owned(conn, strategy_id, user, lock=True)
+        if recipients and not user.email_verified:
+            raise HTTPException(422, "Verify your account email before enabling strategy emails")
+        conn.execute(
+            """UPDATE strategies SET daily_email_recipients=CAST(? AS varchar(320)[]),
+               email_enabled=?, email_new_matches_only=true WHERE id=? AND user_id=?""",
+            [recipients, bool(recipients), str(strategy_id), user.id],
+        )
+    return {"recipients": recipients, "email_enabled": bool(recipients)}
+
+
+@router.post("/preview")
+def preview(body: StrategyConfig, _user: CurrentUser, asof: date | None = None):
+    last_completed = closed_through()
+    if asof is None:
+        history = through(cached_history(), last_completed)
+    else:
+        if asof > last_completed:
+            raise HTTPException(422, "Choose a completed trading session.")
+        history = load_history(asof=asof)
+        if history.close.empty or history.close.index[-1].date() != asof:
+            raise HTTPException(404, f"No completed price session is available for {asof}.")
+        # The selected session satisfies "today only" relative to this historical run.
+        if body.screen.session_scope == "today":
+            body = body.model_copy(update={"screen": body.screen.model_copy(update={"session_scope": "latest"})})
+    with connect(read_only=True) as conn:
+        try:
+            result = scan(conn, history, body)
+        except ValueError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        return company_names(conn, result)
+
+
+@router.post("")
+def create_strategy(body: StrategyInput, user: CurrentUser):
+    with connect() as conn:
+        # Serialize the account limit across concurrent creates.
+        conn.execute("SELECT id FROM users WHERE id=? FOR UPDATE", [user.id])
+        if (
+            conn.execute("SELECT count(*) FROM strategies WHERE user_id=?", [user.id]).scalar()
+            >= 20
+        ):
+            raise HTTPException(422, "An account can save up to 20 strategies")
+        validate_destination(conn, body, user)
+        row = (
+            conn.execute(
+                """INSERT INTO strategies
+            (user_id,name,config,revision,enabled,email_enabled,run_hour,run_minute,portfolio_id,portfolio_signal,email_recipient)
+            VALUES (?,?,CAST(? AS jsonb),?,?,?,?,?,?,?,?) RETURNING *""",
+                [
+                    user.id,
+                    body.name,
+                    body.config.model_dump_json(),
+                    body.config.fingerprint(),
+                    body.enabled,
+                    body.email_enabled,
+                    body.run_hour,
+                    body.run_minute,
+                    str(body.portfolio_id) if body.portfolio_id else None,
+                    body.portfolio_signal,
+                    str(body.email_recipient).lower() if body.email_recipient else None,
+                ],
+            )
+            .mappings()
+            .one()
+        )
+        return dict(row)
+
+
+@router.put("/{strategy_id}")
+def update_strategy(strategy_id: UUID, body: StrategyInput, user: CurrentUser):
+    with connect() as conn:
+        owned(conn, strategy_id, user, lock=True)
+        validate_destination(conn, body, user)
+        row = (
+            conn.execute(
+                """UPDATE strategies SET name=?,config=CAST(? AS jsonb),revision=?,enabled=?,
+            email_enabled=?,run_hour=?,run_minute=?,portfolio_id=?,portfolio_signal=?,email_recipient=?
+            WHERE id=? AND user_id=? RETURNING *""",
+                [
+                    body.name,
+                    body.config.model_dump_json(),
+                    body.config.fingerprint(),
+                    body.enabled,
+                    body.email_enabled,
+                    body.run_hour,
+                    body.run_minute,
+                    str(body.portfolio_id) if body.portfolio_id else None,
+                    body.portfolio_signal,
+                    str(body.email_recipient).lower() if body.email_recipient else None,
+                    str(strategy_id),
+                    user.id,
+                ],
+            )
+            .mappings()
+            .one()
+        )
+        return dict(row)
+
+
+@router.get("/portfolio/{portfolio_id}")
+def portfolio_candidates(portfolio_id: UUID, user: CurrentUser):
+    with connect(read_only=True) as conn:
+        if not conn.execute(
+            "SELECT 1 FROM portfolio_accounts WHERE id=? AND user_id=?",
+            [str(portfolio_id), user.id],
+        ).scalar():
+            raise HTTPException(404, "Portfolio not found")
+        rows = (
+            conn.execute(
+                """SELECT c.*,s.name AS strategy_name,
+            c.asof=(SELECT max(b.asof) FROM strategy_batches b
+                WHERE b.strategy_id=s.id AND b.revision=s.revision)
+                AND c.revision=s.revision AND s.enabled AND s.portfolio_id=c.portfolio_id AS current
+            FROM strategy_candidates c JOIN strategies s ON s.id=c.strategy_id
+            WHERE c.portfolio_id=? AND s.user_id=?
+            ORDER BY c.asof DESC,c.ticker LIMIT 500""",
+                [str(portfolio_id), user.id],
+            )
+            .mappings()
+            .all()
+        )
+        return [dict(r) for r in rows]
+
+
+@router.post("/{strategy_id}/run")
+def run_strategy(strategy_id: UUID, user: CurrentUser, asof: date | None = None, revision: str | None = None):
+    if asof is not None:
+        with connect(read_only=True) as conn:
+            strategy = owned(conn, strategy_id, user)
+            if revision is not None and revision != strategy["revision"]:
+                raise HTTPException(409, "Strategy settings changed. Run the range again.")
+            params = [str(strategy_id), strategy["revision"], asof]
+            batch = conn.execute(
+                "SELECT * FROM strategy_batches WHERE strategy_id=? AND revision=? AND asof=?", params
+            ).mappings().first()
+            if batch:
+                return {**dict(batch), "result": company_names(conn, batch["result"])}
+        config = StrategyConfig.model_validate(strategy["config"])
+        result = preview(config, user, asof=asof)
+        with connect() as conn:
+            current = owned(conn, strategy_id, user, lock=True)
+            if current["revision"] != strategy["revision"]:
+                raise HTTPException(409, "Strategy settings changed. Run the date again.")
+            conn.execute(
+                """INSERT INTO strategy_batches(strategy_id,revision,asof,config,result)
+                VALUES (?,?,?,CAST(? AS jsonb),CAST(? AS jsonb)) ON CONFLICT DO NOTHING""",
+                [*params, config.model_dump_json(), json.dumps(jsonable_encoder(result))],
+            )
+            return dict(conn.execute(
+                "SELECT * FROM strategy_batches WHERE strategy_id=? AND revision=? AND asof=?", params
+            ).mappings().one())
+    # Load before locking; holding the lock serializes snapshot capture and delivery.
+    history = cached_history()
+    with connect() as conn:
+        strategy = owned(conn, strategy_id, user, lock=True)
+        try:
+            batch = capture(conn, strategy, history)
+        except ValueError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        if not batch:
+            raise HTTPException(409, "No completed price sessions are available")
+        return {**dict(batch), "revision": strategy["revision"], "result": company_names(conn, batch["result"])}
+
+
+@router.get("/{strategy_id}/history")
+def strategy_history(
+    strategy_id: UUID, user: CurrentUser, asof: date | None = None, revision: str | None = None
+):
+    with connect(read_only=True) as conn:
+        strategy = owned(conn, strategy_id, user)
+        if asof:
+            batch = (
+                conn.execute(
+                    """SELECT * FROM strategy_batches
+                WHERE strategy_id=? AND revision=? AND asof=?""",
+                    [str(strategy_id), revision or strategy["revision"], asof],
+                )
+                .mappings()
+                .first()
+            )
+            if not batch:
+                raise HTTPException(404, "Saved scan not found")
+            return {**dict(batch), "result": company_names(conn, batch["result"])}
+        rows = (
+            conn.execute(
+                """SELECT revision,asof,saved_at,emailed_at,email_error,
+            jsonb_array_length(result->'rows') AS matches FROM strategy_batches
+            WHERE strategy_id=? ORDER BY asof DESC,saved_at DESC LIMIT 100""",
+                [str(strategy_id)],
+            )
+            .mappings()
+            .all()
+        )
+        return [dict(r) for r in rows]
+
+
+@router.get("/{strategy_id}/sessions")
+def range_sessions(strategy_id: UUID, user: CurrentUser, from_date: date, to_date: date):
+    if from_date > to_date or to_date > closed_through():
+        raise HTTPException(422, "Choose an ordered range ending on or before the latest completed day.")
+    with connect(read_only=True) as conn:
+        strategy = owned(conn, strategy_id, user)
+        saved = set(conn.execute(
+            """SELECT asof FROM strategy_batches WHERE strategy_id=? AND revision=?
+            AND asof BETWEEN ? AND ?""", [str(strategy_id), strategy["revision"], from_date, to_date],
+        ).scalars())
+        observed = set(conn.execute(
+            f"""SELECT DISTINCT p.date FROM prices_daily p WHERE p.date BETWEEN ? AND ?
+            AND p.known_date<=p.date AND {TRADED}""", [from_date, to_date],
+        ).scalars())
+    return {"revision": strategy["revision"], "saved": len(saved), "pending": sorted(observed - saved)}
+
+
+@router.get("/{strategy_id}/crossovers")
+def crossover_history(strategy_id: UUID, user: CurrentUser, before: date | None = None,
+                      from_date: date | None = None, to_date: date | None = None):
+    with connect(read_only=True) as conn:
+        strategy = owned(conn, strategy_id, user)
+        # Page by matching session so a busy session is never split across pages.
+        batches = conn.execute(
+            """SELECT asof,result->'rows' FROM strategy_batches
+            WHERE strategy_id=? AND revision=? AND jsonb_array_length(result->'rows')>0
+            AND (CAST(? AS date) IS NULL OR asof<?)
+            AND (CAST(? AS date) IS NULL OR asof>=?) AND (CAST(? AS date) IS NULL OR asof<=?)
+            ORDER BY asof DESC LIMIT 11""",
+            [str(strategy_id), strategy["revision"], before, before, from_date, from_date, to_date, to_date],
+        ).all()
+        rows = [
+            {"asof": day, **{key: match.get(key) for key in (
+                "ticker", "company_name", "signal", "ema_crossover_date", "macd_crossover_date"
+            )}}
+            for day, matches in batches[:10] for match in matches
+        ]
+        return {"rows": rows, "before": batches[9][0] if len(batches) > 10 else None}
+
+
+class SignalSelection(BaseModel):
+    asof: date
+    ticker: str = Field(min_length=1, max_length=64)
+
+
+class ResultAction(BaseModel):
+    action: Literal["email", "watchlist", "portfolio"]
+    revision: str = Field(min_length=1, max_length=64)
+    rows: list[SignalSelection] = Field(min_length=1)
+    recipient: EmailStr | None = None
+    destination: UUID | None = None
+
+
+@router.post("/{strategy_id}/actions")
+def act_on_results(strategy_id: UUID, body: ResultAction, user: CurrentUser):
+    requested = {(row.asof, row.ticker) for row in body.rows}
+    with connect() as conn:
+        strategy = owned(conn, strategy_id, user)
+        batches = conn.execute(
+            """SELECT asof,result->'rows' FROM strategy_batches
+            WHERE strategy_id=? AND revision=? AND asof=ANY(?) ORDER BY asof DESC""",
+            [str(strategy_id), body.revision, sorted({day for day, _ in requested})],
+        ).all()
+        matches = [(day, row) for day, rows in batches for row in rows if (day, row["ticker"]) in requested]
+        if len(matches) != len(requested):
+            raise HTTPException(409, "The selected rows do not match this saved scan.")
+        if body.action == "email":
+            if not user.email_verified:
+                raise HTTPException(422, "Verify your email before sending strategy results.")
+            recipient = body.recipient or strategy["email_recipient"] or user.email
+            message = selected_signals_message(strategy["name"], matches, recipient)
+        else:
+            if not body.destination:
+                raise HTTPException(422, "Choose a destination.")
+            destination = str(body.destination)
+            table = "watchlists" if body.action == "watchlist" else "portfolio_accounts"
+            if not conn.execute(f"SELECT id FROM {table} WHERE id=? AND user_id=? FOR UPDATE",
+                                [destination, user.id]).scalar():
+                raise HTTPException(404, "Destination not found.")
+            if body.action == "watchlist":
+                tickers = sorted({row["ticker"] for _, row in matches})
+                conn.executemany("INSERT INTO watchlist_items(watchlist_id,ticker) VALUES (?,?) ON CONFLICT DO NOTHING",
+                                 [(destination, ticker) for ticker in tickers])
+                return {"message": f"Watchlist updated for {len(tickers)} companies."}
+            conn.executemany(
+                """INSERT INTO strategy_candidates(portfolio_id,strategy_id,revision,asof,ticker,signal,details)
+                VALUES (?,?,?,?,?,?,CAST(? AS jsonb)) ON CONFLICT (portfolio_id,strategy_id,revision,asof,ticker)
+                DO UPDATE SET details=EXCLUDED.details""",
+                [(destination, str(strategy_id), body.revision, day, row["ticker"], row["signal"],
+                  json.dumps({**row, "added_by_user": True})) for day, row in matches],
+            )
+            return {"message": f"Added {len(matches)} signals to portfolio candidates."}
+    try:
+        deliver_message(message)
+    except MailDeliveryError as exc:
+        raise HTTPException(503, "Email could not be sent. Try again later.") from exc
+    return {"message": f"Sent {len(matches)} signals to {recipient}."}
+
+
+@router.post("/{strategy_id}/email")
+def email_strategy(strategy_id: UUID, user: CurrentUser, body: StrategyEmail | None = None):
+    if not user.email_verified:
+        raise HTTPException(422, "Verify your email first")
+    with connect() as conn:
+        strategy = owned(conn, strategy_id, user, lock=True)
+        batch = (
+            conn.execute(
+                """SELECT * FROM strategy_batches WHERE strategy_id=? AND revision=?
+            ORDER BY asof DESC LIMIT 1""",
+                [str(strategy_id), strategy["revision"]],
+            )
+            .mappings()
+            .first()
+        )
+        if not batch:
+            raise HTTPException(409, "Run and save this strategy before emailing")
+        enriched = {**dict(batch), "result": company_names(conn, batch["result"])}
+        recipient = str(
+            (body.recipient if body else None) or strategy["email_recipient"] or user.email
+        ).lower()
+        status = send_batch(conn, strategy, enriched, recipient)
+    # Commit the failure so the user can inspect and retry it.
+    if status == "failed":
+        raise HTTPException(503, "Email delivery failed. Check sender settings and retry.")
+    return {"status": status, "recipient": recipient}

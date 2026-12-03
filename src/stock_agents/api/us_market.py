@@ -22,6 +22,9 @@ from websockets.exceptions import WebSocketException
 from stock_agents.api.auth import CurrentUser
 from stock_agents.sources.eodhd import EODHDClient
 
+from stock_agents.api.us_screener import USScreen, run as run_us_screen
+from stock_agents.api.screener import ScreenResult
+
 router = APIRouter(prefix="/us", tags=["US equities"])
 ET = ZoneInfo("America/New_York")
 EXCHANGES = {"NYSE", "NASDAQ", "NYSE ARCA", "NYSE MKT", "NYSE AMERICAN", "AMEX", "BATS"}
@@ -211,6 +214,9 @@ def us_news(user: CurrentUser):
 @router.get("/stock/{ticker}/{panel}")
 def stock(ticker: str, panel: str, user: CurrentUser):
     validate(ticker)
+    if panel == "agents":
+        from stock_agents.api.us_agent_history import history
+        return vendor(history, ticker, datetime.now(ET).date())
     if panel == "candles":
         return vendor(bars, ticker, datetime.now(ET).date())
     if panel == "news":
@@ -347,3 +353,8 @@ def unfollow(ticker: str, user: CurrentUser):
 
     _redis(redis_url()).srem("us:watchlist:" + str(user.id), ticker)
     return {"saved": False}
+
+
+@router.post("/screener/run", response_model=ScreenResult)
+def screen_us_stocks(query: USScreen, user: CurrentUser):
+    return run_us_screen(query)

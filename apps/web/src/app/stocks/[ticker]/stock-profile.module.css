@@ -128,3 +128,7 @@
   .close { text-align:left; border-left:0; padding-left:0; border-top:1px solid var(--line); padding-top:14px; }
   .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 }
+
+:global(:root:not([data-theme="dark"])) .head {
+  background:linear-gradient(110deg, #edf7f7, #fbfdfd 75%);
+}

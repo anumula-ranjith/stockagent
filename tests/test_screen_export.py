@@ -8,9 +8,9 @@ from stock_agents.common.mail import MailDeliveryError
 
 
 def test_filtered_workbook_and_email_attachment(monkeypatch):
-    sample = dict(close=101.25, cap="mid", heikin_ashi_color="green", heikin_ashi_transition="red_to_green")
+    sample = dict(close=101.25, cap="mid", heikin_ashi_color="green", heikin_ashi_transition="red_to_green",technical={'rsi':51.25})
     version = "a" * 64
-    snapshot = {"asof": "2026-11-19", "export_version": version,
+    snapshot = {"asof": "2026-11-19", "export_version": version, 'technical_catalog':[{'key':'rsi','label':'RSI (14)','unit':'0–100'}],
                 "rows": [dict(sample, ticker=ticker) for ticker in ("AAA", "BBB", "CCC")]}
     monkeypatch.setattr(screen_export, "screen_snapshot", lambda _: snapshot)
     monkeypatch.setitem(main.app.dependency_overrides, main.universe, lambda: [{"ticker": "CCC", "company_name": "=example"}])
@@ -29,6 +29,7 @@ def test_filtered_workbook_and_email_attachment(monkeypatch):
     assert [cell.value for cell in results["A"]] == ["Ticker", "CCC", "AAA"]
     assert results["F2"].value == 101.25 and results["B2"].data_type == "s"
     assert results["N2"].value == "Red → Green"
+    assert results['Q2'].value == 51.25 and 'RSI (14)' in results['Q1'].value
     email = {**body, "recipient": "recipient@example.org"}
     assert client.post("/screener/email", json=email).status_code == 204
     assert len(messages) == 1 and messages[0]["To"] == email["recipient"]

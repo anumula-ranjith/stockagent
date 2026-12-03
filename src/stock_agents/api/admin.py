@@ -1,4 +1,5 @@
 """Authenticated operations portal API. Every endpoint requires an administrator."""
+import csv
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -29,6 +30,21 @@ from stock_agents.storage.postgres import AuditLog, Base, User
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 quality_cache = SnapshotCache(ttl=30, max_age=60, capacity=4)
+
+
+@router.get("/factor-coverage")
+def factor_coverage(user: AdminUser):
+    folder = load_settings().paths.log_dir / "price-coverage"
+    reports = sorted(folder.glob("nifty500-factor-pending-????-??-??.csv"))
+    if not reports:
+        return {"session": None, "members": 0, "factors": []}
+    with reports[-1].open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    return {
+        "session": rows[0]["session"], "members": int(rows[0]["universe"]),
+        "factors": [{"tab": r["tab"], "factor": r["factor"], "available": int(r["available"]),
+                     "pending": r["pending_tickers"].split()} for r in rows],
+    }
 
 
 class AngelCodeInput(BaseModel):

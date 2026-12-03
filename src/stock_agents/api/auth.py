@@ -68,7 +68,7 @@ def unauthorized() -> HTTPException:
 
 
 def _user_out(user: User) -> UserOut:
-    return UserOut(id=str(user.id), email=user.email, is_admin=bool(user.is_admin), email_verified=user.email_verified)
+    return UserOut(id=str(user.id), email=user.email, username=user.username, is_admin=bool(user.is_admin), email_verified=user.email_verified)
 
 
 def make_token(user_id: str, session_version: int = 0) -> TokenResponse:
@@ -192,7 +192,9 @@ async def login(request: Request, response: Response, body: LoginRequest, sessio
     password = body.password.get_secret_value()
     if len(password) > 256:
         raise unauthorized()
-    user = await session.scalar(select(User).where(func.lower(User.email) == body.email.lower()).with_for_update())
+    identifier = body.email.lower()
+    column = func.lower(User.email) if "@" in identifier else User.username
+    user = await session.scalar(select(User).where(column == identifier).with_for_update())
     stored_hash = user.hashed_pwd if user and user.hashed_pwd else dummy_hash
     try:
         valid, replacement = await run_in_threadpool(
@@ -265,6 +267,7 @@ async def signup(
         hashed = None
     row = User(
         email=body.email.lower(),
+        username=body.username.lower() if body.username else None,
         hashed_pwd=hashed,
         clerk_subject=body.clerk_subject,
         is_admin=bool(actor is None or body.is_admin),

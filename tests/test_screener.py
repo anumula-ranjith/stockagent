@@ -182,7 +182,7 @@ def test_heikin_ashi_filters_only_latest_strict_color_reversals(rule, ticker, ev
     from stock_agents.api.screener import ScreenResult
 
     result = evaluate(candle_history(), Screen(heikin_ashi_rule=rule))
-    rows = ScreenResult.model_validate(result).rows
+    rows = ScreenResult.model_validate({**result, 'export_version': 'fixture'}).rows
     assert [row.ticker for row in rows] == [ticker]
     assert rows[0].heikin_ashi_transition == event
     assert rows[0].heikin_ashi_color == color

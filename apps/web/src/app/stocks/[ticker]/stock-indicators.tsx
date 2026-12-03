@@ -52,7 +52,8 @@ export function StockIndicators({ticker, initial, initialRules, screen, onApply}
     if (draft.ema_fast >= draft.ema_slow || draft.macd_fast >= draft.macd_slow) {
       setError("Each fast period must be shorter than its slow period."); return;
     }
-    setError(""); apply({...draft}); setActiveFilters({...filters}); onApply?.({...draft},filters.rules,filters.screen);
+    const updatedScreen = filters.screen ? {...filters.screen,...draft,...filters.rules} : undefined;
+    setError(""); apply({...draft}); setFilters({...filters,screen:updatedScreen}); setActiveFilters({...filters,screen:updatedScreen}); onApply?.({...draft},filters.rules,updatedScreen);
   }
   const changeScreen = (patch: Partial<ScreenFilters>) => setFilters(previous => previous.screen
     ? {...previous, screen: {...previous.screen, ...patch}} : previous);

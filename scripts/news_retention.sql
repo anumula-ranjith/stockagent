@@ -3,7 +3,7 @@ BEGIN;
 CREATE OR REPLACE PROCEDURE public.prune_expired_news(job_id integer, config jsonb)
 LANGUAGE plpgsql AS $$
 DECLARE
-    cutoff constant timestamptz := CURRENT_TIMESTAMP - interval '168 hours';
+    cutoff constant timestamptz := CURRENT_TIMESTAMP - interval '720 hours';
 BEGIN
     IF to_regclass('public.news_items') IS NOT NULL THEN
         IF to_regclass('public.publisher_buzz') IS NOT NULL THEN

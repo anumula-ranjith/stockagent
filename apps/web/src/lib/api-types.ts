@@ -72,6 +72,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/company-news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List News */
+        get: operations["list_news_company_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/company-news/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Companies */
+        get: operations["companies_company_news_companies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/company-news/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export News */
+        get: operations["export_news_company_news_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/company-news/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest News
+         * @description Seven newest stored stories for one exact stock, without a date cutoff.
+         */
+        get: operations["latest_news_company_news_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/market-signals/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signals */
+        get: operations["signals_market_signals__ticker__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/register": {
         parameters: {
             query?: never;
@@ -83,6 +171,23 @@ export interface paths {
         put?: never;
         /** Register */
         post: operations["register_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/username": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim Username */
+        post: operations["claim_username_account_username_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -168,6 +273,23 @@ export interface paths {
         put?: never;
         /** Change Password */
         post: operations["change_password_change_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/factor-coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Factor Coverage */
+        get: operations["factor_coverage_admin_factor_coverage_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -600,6 +722,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Strategies */
+        get: operations["list_strategies_strategies_get"];
+        put?: never;
+        /** Create Strategy */
+        post: operations["create_strategy_strategies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strategies/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_strategies_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strategies/{strategy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Strategy */
+        put: operations["update_strategy_strategies__strategy_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strategies/portfolio/{portfolio_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portfolio Candidates */
+        get: operations["portfolio_candidates_strategies_portfolio__portfolio_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strategies/{strategy_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Strategy */
+        post: operations["run_strategy_strategies__strategy_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strategies/{strategy_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Strategy History */
+        get: operations["strategy_history_strategies__strategy_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strategies/{strategy_id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email Strategy */
+        post: operations["email_strategy_strategies__strategy_id__email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ranker/snapshot": {
         parameters: {
             query?: never;
@@ -863,6 +1105,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ranker/daily-picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_ranker_daily_picks_get"];
+        put?: never;
+        /** Add Batch */
+        post: operations["add_batch_ranker_daily_picks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ranker/daily-picks/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Enable Schedule */
+        put: operations["enable_schedule_ranker_daily_picks_schedule_put"];
+        post?: never;
+        /** Disable Schedule */
+        delete: operations["disable_schedule_ranker_daily_picks_schedule_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ranker/daily-picks/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backtest */
+        get: operations["backtest_ranker_daily_picks__day__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/market-feed/stock/{ticker}/{section}": {
         parameters: {
             query?: never;
@@ -1119,6 +1414,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/us/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Us Market */
+        get: operations["us_market_us_market_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/us/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Us News */
+        get: operations["us_news_us_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/us/stock/{ticker}/{panel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock */
+        get: operations["stock_us_stock__ticker___panel__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/us/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscribe */
+        post: operations["subscribe_us_subscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/us/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Watchlist */
+        get: operations["watchlist_us_watchlist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/us/watchlist/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Follow */
+        put: operations["follow_us_watchlist__ticker__put"];
+        post?: never;
+        /** Unfollow */
+        delete: operations["unfollow_us_watchlist__ticker__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/us/screener/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Screen Us Stocks */
+        post: operations["screen_us_stocks_us_screener_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1253,6 +1668,13 @@ export interface components {
              * @default []
              */
             equity_curve: components["schemas"]["EquityPoint"][];
+        };
+        /** Book */
+        Book: {
+            /** Longs */
+            longs: string[];
+            /** Shorts */
+            shorts: string[];
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -1482,10 +1904,7 @@ export interface components {
         };
         /** LoginRequest */
         LoginRequest: {
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /**
              * Password
@@ -1577,6 +1996,11 @@ export interface components {
             neg?: number | null;
             /** Neu */
             neu?: number | null;
+        };
+        /** PickConfig */
+        PickConfig: {
+            selection: components["schemas"]["UniverseSelection"];
+            settings: components["schemas"]["RankSettings"];
         };
         /** PortfolioDetail */
         PortfolioDetail: {
@@ -1875,6 +2299,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Username */
+            username?: string | null;
             /**
              * Password
              * Format: password
@@ -1883,6 +2309,7 @@ export interface components {
         };
         /** Replay */
         Replay: {
+            selection?: components["schemas"]["UniverseSelection"];
             settings?: components["schemas"]["RankSettings"];
             /**
              * End
@@ -1957,7 +2384,7 @@ export interface components {
              * Pipeline
              * @enum {string}
              */
-            pipeline: "daily" | "prices" | "reference" | "providers" | "news" | "scores" | "validate";
+            pipeline: "angel_live" | "daily" | "prices" | "reference" | "providers" | "news" | "scores" | "validate";
             /** Trade Date */
             trade_date?: string | null;
             /**
@@ -1965,6 +2392,17 @@ export interface components {
              * Format: uuid
              */
             idempotency_key: string;
+        };
+        /** SaveRequest */
+        SaveRequest: {
+            selection: components["schemas"]["UniverseSelection"];
+            settings: components["schemas"]["RankSettings"];
+            /**
+             * Signal Date
+             * Format: date
+             */
+            signal_date: string;
+            book: components["schemas"]["Book"];
         };
         /** ScheduleInput */
         ScheduleInput: {
@@ -2007,6 +2445,56 @@ export interface components {
         /** Screen */
         Screen: {
             /**
+             * Sma Period
+             * @default 20
+             */
+            sma_period: number;
+            /**
+             * Rsi Period
+             * @default 14
+             */
+            rsi_period: number;
+            /**
+             * Atr Period
+             * @default 14
+             */
+            atr_period: number;
+            /**
+             * Adx Period
+             * @default 14
+             */
+            adx_period: number;
+            /**
+             * Bb Period
+             * @default 20
+             */
+            bb_period: number;
+            /**
+             * Bb Std
+             * @default 2
+             */
+            bb_std: number;
+            /**
+             * Stoch Period
+             * @default 14
+             */
+            stoch_period: number;
+            /**
+             * Stoch Smooth
+             * @default 3
+             */
+            stoch_smooth: number;
+            /**
+             * Roc Period
+             * @default 12
+             */
+            roc_period: number;
+            /**
+             * Volume Period
+             * @default 20
+             */
+            volume_period: number;
+            /**
              * Ema Fast
              * @default 9
              */
@@ -2041,6 +2529,12 @@ export interface components {
              * @default 0
              */
             macd_sessions_ago: number;
+            /**
+             * Session Scope
+             * @default latest
+             * @enum {string}
+             */
+            session_scope: "latest" | "today";
             /**
              * Screen Universe
              * @default false
@@ -2094,6 +2588,14 @@ export interface components {
              * @enum {string}
              */
             macd_rule: "any" | "above" | "below" | "cross_up" | "cross_down";
+            /** Technical Rules */
+            technical_rules?: components["schemas"]["TechnicalRule"][];
+            /**
+             * Technical Mode
+             * @default all
+             * @enum {string}
+             */
+            technical_mode: "all" | "any";
         };
         /** ScreenEmail */
         ScreenEmail: {
@@ -2118,6 +2620,10 @@ export interface components {
         };
         /** ScreenResult */
         ScreenResult: {
+            /** Screen Notice */
+            screen_notice?: string | null;
+            /** Technical Catalog */
+            technical_catalog?: components["schemas"]["TechnicalDefinition"][];
             /** Export Version */
             export_version: string;
             /** Asof */
@@ -2147,6 +2653,18 @@ export interface components {
         };
         /** ScreenRow */
         ScreenRow: {
+            /** Ema Event Fast */
+            ema_event_fast?: number | null;
+            /** Ema Event Slow */
+            ema_event_slow?: number | null;
+            /** Ema Previous Fast */
+            ema_previous_fast?: number | null;
+            /** Ema Previous Slow */
+            ema_previous_slow?: number | null;
+            /** Technical */
+            technical?: {
+                [key: string]: number | null;
+            };
             /** Ticker */
             ticker: string;
             /** Industry */
@@ -2209,6 +2727,8 @@ export interface components {
              * Format: email
              */
             email: string;
+            /** Username */
+            username?: string | null;
             /** Password */
             password?: string | null;
             /** Clerk Subject */
@@ -2255,6 +2775,83 @@ export interface components {
             /** Matches Filters */
             matches_filters: boolean;
         };
+        /** StrategyConfig */
+        StrategyConfig: {
+            screen?: components["schemas"]["Screen"];
+            /**
+             * Ema Lookback
+             * @default 3
+             */
+            ema_lookback: number;
+            /**
+             * Macd Lookback
+             * @default 4
+             */
+            macd_lookback: number;
+            /**
+             * Combined Lookback
+             * @default 3
+             */
+            combined_lookback: number;
+            /**
+             * Require Above
+             * @default true
+             */
+            require_above: boolean;
+            /**
+             * Signal Mode
+             * @default either
+             * @enum {string}
+             */
+            signal_mode: "either" | "both_with_today";
+            /** Top Combined */
+            top_combined?: number | null;
+        };
+        /** StrategyEmail */
+        StrategyEmail: {
+            /** Recipient */
+            recipient?: string | null;
+        };
+        /** StrategyInput */
+        StrategyInput: {
+            /** Name */
+            name: string;
+            config?: components["schemas"]["StrategyConfig"];
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Email Enabled
+             * @default false
+             */
+            email_enabled: boolean;
+            /** Email Recipient */
+            email_recipient?: string | null;
+            /**
+             * Run Hour
+             * @default 19
+             */
+            run_hour: number;
+            /**
+             * Run Minute
+             * @default 0
+             */
+            run_minute: number;
+            /** Portfolio Id */
+            portfolio_id?: string | null;
+            /**
+             * Portfolio Signal
+             * @default extreme_buy
+             */
+            portfolio_signal: string;
+        };
+        /** Subscription */
+        Subscription: {
+            /** Symbols */
+            symbols: string[];
+        };
         /** SyncInput */
         SyncInput: {
             /**
@@ -2271,6 +2868,33 @@ export interface components {
             password: string;
             /** Totp */
             totp: string;
+        };
+        /** TechnicalDefinition */
+        TechnicalDefinition: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Group */
+            group: string;
+            /** Unit */
+            unit: string;
+        };
+        /** TechnicalRule */
+        TechnicalRule: {
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "sma" | "sma_50" | "sma_200" | "ema_fast" | "ema_slow" | "rsi" | "roc" | "macd" | "macd_signal" | "macd_hist" | "atr" | "atr_pct" | "adx" | "plus_di" | "minus_di" | "bb_upper" | "bb_middle" | "bb_lower" | "bb_pct" | "bb_width" | "stoch_k" | "stoch_d" | "williams_r" | "obv" | "volume_ratio";
+            /**
+             * Operator
+             * @default at_least
+             * @enum {string}
+             */
+            operator: "at_least" | "at_most";
+            /** Value */
+            value: number;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -2321,6 +2945,161 @@ export interface components {
              */
             opening_cash: number | string;
         };
+        /** USScreen */
+        USScreen: {
+            /**
+             * Sma Period
+             * @default 20
+             */
+            sma_period: number;
+            /**
+             * Rsi Period
+             * @default 14
+             */
+            rsi_period: number;
+            /**
+             * Atr Period
+             * @default 14
+             */
+            atr_period: number;
+            /**
+             * Adx Period
+             * @default 14
+             */
+            adx_period: number;
+            /**
+             * Bb Period
+             * @default 20
+             */
+            bb_period: number;
+            /**
+             * Bb Std
+             * @default 2
+             */
+            bb_std: number;
+            /**
+             * Stoch Period
+             * @default 14
+             */
+            stoch_period: number;
+            /**
+             * Stoch Smooth
+             * @default 3
+             */
+            stoch_smooth: number;
+            /**
+             * Roc Period
+             * @default 12
+             */
+            roc_period: number;
+            /**
+             * Volume Period
+             * @default 20
+             */
+            volume_period: number;
+            /**
+             * Ema Fast
+             * @default 9
+             */
+            ema_fast: number;
+            /**
+             * Ema Slow
+             * @default 21
+             */
+            ema_slow: number;
+            /**
+             * Ema Sessions Ago
+             * @default 0
+             */
+            ema_sessions_ago: number;
+            /**
+             * Macd Fast
+             * @default 12
+             */
+            macd_fast: number;
+            /**
+             * Macd Slow
+             * @default 26
+             */
+            macd_slow: number;
+            /**
+             * Macd Signal
+             * @default 9
+             */
+            macd_signal: number;
+            /**
+             * Macd Sessions Ago
+             * @default 0
+             */
+            macd_sessions_ago: number;
+            /**
+             * Session Scope
+             * @default latest
+             * @enum {string}
+             */
+            session_scope: "latest" | "today";
+            /**
+             * Screen Universe
+             * @default false
+             */
+            screen_universe: boolean;
+            /**
+             * Index Code
+             * @default SP500
+             */
+            index_code: string;
+            /** Cap */
+            cap?: ("large" | "mid" | "small") | null;
+            /** Industry */
+            industry?: string | null;
+            /**
+             * Fo Only
+             * @default false
+             */
+            fo_only: boolean;
+            /** Below High Pct */
+            below_high_pct?: number | null;
+            /** Below Low Pct */
+            below_low_pct?: number | null;
+            /** Above High Pct */
+            above_high_pct?: number | null;
+            /** Above Low Pct */
+            above_low_pct?: number | null;
+            /**
+             * Heikin Ashi Rule
+             * @default any
+             * @enum {string}
+             */
+            heikin_ashi_rule: "any" | "red_to_green" | "green_to_red";
+            /** Range Levels */
+            range_levels?: components["schemas"]["RangeLevel"][];
+            /**
+             * Range Mode
+             * @default all
+             * @enum {string}
+             */
+            range_mode: "all" | "any";
+            /**
+             * Ema Rule
+             * @default any
+             * @enum {string}
+             */
+            ema_rule: "any" | "above" | "below" | "cross_up" | "cross_down";
+            /**
+             * Macd Rule
+             * @default any
+             * @enum {string}
+             */
+            macd_rule: "any" | "above" | "below" | "cross_up" | "cross_down";
+            /** Technical Rules */
+            technical_rules?: components["schemas"]["TechnicalRule"][];
+            /**
+             * Technical Mode
+             * @default all
+             * @enum {string}
+             */
+            technical_mode: "all" | "any";
+        };
         /** UniverseRow */
         UniverseRow: {
             /** Company Name */
@@ -2334,8 +3113,34 @@ export interface components {
             /** Industry */
             industry?: string | null;
         };
+        /** UniverseSelection */
+        UniverseSelection: {
+            /**
+             * Index Code
+             * @default NIFTY500
+             */
+            index_code: string;
+            /**
+             * Cap
+             * @default
+             * @enum {string}
+             */
+            cap: "" | "large" | "mid" | "small";
+            /**
+             * Industry
+             * @default
+             */
+            industry: string;
+            /**
+             * Fo Only
+             * @default false
+             */
+            fo_only: boolean;
+        };
         /** UserOut */
         UserOut: {
+            /** Username */
+            username?: string | null;
             /** Id */
             id: string;
             /** Email */
@@ -2350,6 +3155,11 @@ export interface components {
              * @default true
              */
             email_verified: boolean;
+        };
+        /** UsernameRequest */
+        UsernameRequest: {
+            /** Username */
+            username: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2544,6 +3354,174 @@ export interface operations {
             };
         };
     };
+    list_news_company_news_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                symbol?: string;
+                kind?: "all" | "headline" | "announcement";
+                source?: string;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    companies_company_news_companies_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_news_company_news_export_csv_get: {
+        parameters: {
+            query?: {
+                symbol?: string;
+                kind?: "all" | "headline" | "announcement";
+                source?: string;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latest_news_company_news_latest_get: {
+        parameters: {
+            query: {
+                symbol: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    signals_market_signals__ticker__get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_register_post: {
         parameters: {
             query?: never;
@@ -2559,6 +3537,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_username_account_username_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsernameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2742,6 +3753,26 @@ export interface operations {
             };
         };
     };
+    factor_coverage_admin_factor_coverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     angel_status_admin_angel_one_get: {
         parameters: {
             query?: never;
@@ -2849,6 +3880,7 @@ export interface operations {
     runs_admin_runs_get: {
         parameters: {
             query?: {
+                pipeline?: "angel_live" | null;
                 offset?: number;
                 limit?: number;
                 status?: ("queued" | "running" | "retrying" | "success" | "partial" | "failed" | "cancelled") | null;
@@ -3490,6 +4522,258 @@ export interface operations {
             };
         };
     };
+    list_strategies_strategies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_strategy_strategies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrategyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_strategies_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrategyConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_strategy_strategies__strategy_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrategyInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portfolio_candidates_strategies_portfolio__portfolio_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_strategy_strategies__strategy_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    strategy_history_strategies__strategy_id__history_get: {
+        parameters: {
+            query?: {
+                asof?: string | null;
+                revision?: string | null;
+            };
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    email_strategy_strategies__strategy_id__email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StrategyEmail"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     default_snapshot_ranker_snapshot_get: {
         parameters: {
             query?: {
@@ -3525,6 +4809,11 @@ export interface operations {
         parameters: {
             query?: {
                 asof?: string | null;
+                universe_filters?: boolean;
+                index_code?: string;
+                cap?: "" | "large" | "mid" | "small";
+                industry?: string;
+                fo_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -4205,6 +5494,145 @@ export interface operations {
             };
         };
     };
+    history_ranker_daily_picks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    add_batch_ranker_daily_picks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_schedule_ranker_daily_picks_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickConfig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_schedule_ranker_daily_picks_schedule_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    backtest_ranker_daily_picks__day__get: {
+        parameters: {
+            query?: {
+                through?: string | null;
+            };
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     stock_market_market_feed_stock__ticker___section__get: {
         parameters: {
             query?: never;
@@ -4676,6 +6104,226 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CombineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    us_market_us_market_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    us_news_us_news_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    stock_us_stock__ticker___panel__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+                panel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscribe_us_subscribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Subscription"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    watchlist_us_watchlist_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    follow_us_watchlist__ticker__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfollow_us_watchlist__ticker__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    screen_us_stocks_us_screener_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["USScreen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenResult"];
                 };
             };
             /** @description Validation Error */

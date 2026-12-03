@@ -20,6 +20,7 @@ COLUMNS = (
     ("above_high_pct", "% above high"), ("above_low_pct", "% above low"),
     ("high_52w", "52w high"), ("low_52w", "52w low"),
     ("heikin_ashi_color", "Heikin Ashi candle"), ("heikin_ashi_transition", "Heikin Ashi turn"),
+    ("ema_previous_fast", "Previous fast EMA"), ("ema_previous_slow", "Previous slow EMA"),
 )
 
 
@@ -44,25 +45,27 @@ def workbook(body: ScreenExport, companies: list[dict]) -> tuple[str, bytes]:
     book = Workbook()
     sheet = book.active
     sheet.title = "Screener results"
-    sheet.append([label for _, label in COLUMNS])
+    columns = (*COLUMNS, *((item['key'],f"{item['label']} · {item['unit']}") for item in snapshot.get('technical_catalog',[])))
+    sheet.append([label for _, label in columns])
     for cell in sheet[1]:
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="244465")
     turns = {"red_to_green": "Red → Green", "green_to_red": "Green → Red", "none": "None"}
     for index, ticker in enumerate(body.tickers, 2):
         row = {**identities.get(ticker, {}), **rows[ticker]}
+        row.update(row.get('technical',{}))
         if row["cap"]:
             row["cap"] = row["cap"].capitalize() + " cap"
         if row["heikin_ashi_color"]:
             row["heikin_ashi_color"] = row["heikin_ashi_color"].capitalize()
         row["heikin_ashi_transition"] = turns.get(row["heikin_ashi_transition"])
-        for column, (key, _) in enumerate(COLUMNS, 1):
+        for column, (key, _) in enumerate(columns, 1):
             cell = sheet.cell(index, column, row.get(key))
             if isinstance(cell.value, str):
                 cell.data_type = "s"
             elif cell.value is not None:
                 cell.number_format = "#,##0.00"
-    for col, (key, label) in enumerate(COLUMNS, 1):
+    for col, (key, label) in enumerate(columns, 1):
         sheet.column_dimensions[get_column_letter(col)].width = 34 if key in {"company_name", "sector", "industry"} else max(15, len(label) + 3)
     sheet.freeze_panes = "B2"
     sheet.auto_filter.ref = sheet.dimensions

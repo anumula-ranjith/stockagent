@@ -65,7 +65,7 @@ def refresh_company_search(limit=25):
                         if delay: time.sleep(delay)
                         next_request[0]=time.monotonic()+1.0
                     payload=get('https://news.google.com/rss/search',{'q':f'({names}) ({sites}) when:7d','hl':'en-IN','gl':'IN','ceid':'IN:en'}).content
-                    items=[r for r in parse_search(payload,directory) if now-timedelta(days=7)<=r['published_at']<=now]
+                    items=[r for r in parse_search(payload,directory) if now-timedelta(days=30)<=r['published_at']<=now]
                     with engine.begin() as c:
                         store_items(c,items)
                         record_coverage(c,source,now.date(),'limited',len(items),'Company-specific seven-day search; search indexing is not exhaustive.')

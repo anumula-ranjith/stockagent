@@ -194,3 +194,38 @@ def test_smtp_uses_tls_and_fragment_link(monkeypatch):
     monkeypatch.setattr(mail.smtplib, "SMTP", SMTP)
     mail.send_account_email(EMAIL, "reset_password", "test-token")
     assert events[-1] == "sent"
+
+
+def test_lan_verification_and_username_login(account_client, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    from stock_agents.api import account
+    from stock_agents.common import mail
+
+    client, _, _ = account_client
+    monkeypatch.setenv("FRONTEND_URL", "http://192.168.1.38:3001")
+    messages = []
+    monkeypatch.setattr(mail, "deliver_message", messages.append)
+    monkeypatch.setattr(account, "send_account_email", mail.send_account_email)
+    fields = {"email": EMAIL, "password": PASSWORD, "username": "Test_Member"}
+    assert client.post("/register", json=fields).status_code == 202
+    link = next(line for line in messages[0].get_content().splitlines() if line.startswith("http"))
+    url = urlsplit(link)
+    assert (url.scheme, url.netloc, url.path, url.query) == ("http", "192.168.1.38:3001", "/verify-email", "")
+    token = parse_qs(url.fragment)["token"][0]
+    login = {"email": "TEST_MEMBER", "password": PASSWORD}
+    assert client.post("/login", json=login).status_code == 403
+    assert client.post("/verify-email", json={"token": token}).status_code == 200
+    assert client.post("/login", json=login).status_code == 200
+    assert client.get("/me").json()["username"] == "test_member"
+    assert client.post("/register", json={**fields, "email": "other@example.com", "username": "TEST_MEMBER"}).status_code == 409
+    assert client.post("/login", json={"email": EMAIL, "password": PASSWORD}).status_code == 200
+
+
+def test_existing_account_can_claim_username(account_client):
+    client, sent, _ = account_client
+    fields = {"email": EMAIL, "password": PASSWORD}
+    assert client.post("/register", json=fields).status_code == 202
+    assert client.post("/verify-email", json={"token": sent[-1][2]}).status_code == 200
+    assert client.post("/login", json=fields).status_code == 200
+    assert client.post("/account/username", json={"username": "my_name"}, headers={"X-Stock-Agents-Request":"1"}).status_code == 200
+    assert client.post("/login", json={**fields, "email": "MY_NAME"}).status_code == 200

@@ -212,7 +212,7 @@ def parse_rss(payload, publisher):
 
 
 def store_items(conn, items):
-    cutoff = datetime.now(UTC) - timedelta(days=7)
+    cutoff = datetime.now(UTC) - timedelta(days=30)
     for item in items:
         if item["kind"] == "headline" and item["published_at"] < cutoff:
             continue

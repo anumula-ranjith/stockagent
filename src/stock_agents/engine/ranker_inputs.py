@@ -139,7 +139,8 @@ def snapshot_inputs(
         f"""WITH members AS ({pool_query})
             SELECT date,ticker,adj_close,close,high,low,volume,source FROM (
               SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.ticker, date
-                ORDER BY (source='angel_one') DESC,(source='eodhd') DESC,known_date DESC,source) rn
+                ORDER BY (source='nse_bhavcopy' AND adj_close>0) DESC NULLS LAST,
+                         (source='angel_one') DESC,(source='eodhd') DESC,known_date DESC,source) rn
               FROM prices_daily p JOIN members USING(ticker)
               WHERE date BETWEEN ? AND ? AND known_date<=? AND (adj_close>0 OR (source='angel_one' AND close>0)) AND volume>0 AND {PUBLIC_SOURCE}
             ) chosen WHERE rn=1""",
@@ -160,11 +161,15 @@ def snapshot_inputs(
     ):
         # Callers supply only constant table/column identifiers.
         source_filter = "TRUE" if licensed else PUBLIC_SOURCE
+        fallback_order = (
+            "(source IN ('factset_derived','nse_security_pe','nse_cash_dividend_price','issuer_heg_q2fy27_price')), "
+            if table == "fundamentals_pit" else ""
+        )
         return _frame(
             conn,
             f"""SELECT {",".join(cols)} FROM (
             SELECT *, ROW_NUMBER() OVER (PARTITION BY {partition} ORDER BY {effective} DESC,
-                known_date DESC, source) rn FROM {table}
+                known_date DESC, {fallback_order}source) rn FROM {table}
             WHERE {effective}<=? AND known_date<=? AND {source_filter}
             ) recent WHERE rn=1""",
             [cutoff, cutoff],

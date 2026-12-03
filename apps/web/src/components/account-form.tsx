@@ -7,6 +7,34 @@ import { useSession, usesClerk } from "./providers";
 import { PageTitle, SignInNotice, State } from "./presentation";
 import { Button } from "./ui/button";
 
+function UsernameField() {
+  return <label className="field">Username<input name="username" autoComplete="username" autoCapitalize="none"
+    spellCheck={false} required minLength={3} maxLength={32} pattern="[A-Za-z0-9_]+"
+    title="Use 3 to 32 letters, numbers or underscores."/>
+    <span className="subtle">3–32 letters, numbers or underscores. Usernames are case-insensitive.</span></label>;
+}
+
+function ClaimUsername({onSaved}: {onSaved: () => void}) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const username = new FormData(event.currentTarget).get("username");
+    setPending(true);
+    setError("");
+    try {
+      await api("/account/username", { method: "POST", body: JSON.stringify({username}) });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save username.");
+    } finally { setPending(false); }
+  }
+  return <form className="controls mb-5" onSubmit={save}><UsernameField/>
+    <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save username"}</Button>
+    {error && <p role="alert">{error}</p>}
+  </form>;
+}
+
 export function PasswordField({ label, name, current = false }: { label: string; name: string; current?: boolean }) {
   const [visible, setVisible] = useState(false);
   return <div className="field">
@@ -46,7 +74,7 @@ export function AccountForm({ mode }: { mode: Mode }) {
     const value = new URLSearchParams(window.location.hash.slice(1)).get("token");
     if (value) {
       setToken(value);
-      window.history.replaceState(null, "", window.location.pathname);
+
     }
     setReady(true);
   }, []);
@@ -63,7 +91,7 @@ export function AccountForm({ mode }: { mode: Mode }) {
     }
     let path: string = mode;
     let body: Record<string, string> = { email: String(fields.get("email") || "") };
-    if (mode === "signup") { path = "register"; body.password = password; }
+    if (mode === "signup") { path = "register"; body.username = String(fields.get("username")); body.password = password; }
     if (mode === "verify-email") {
       path = token ? "verify-email" : "resend-verification";
       if (token) body = { token };
@@ -78,6 +106,7 @@ export function AccountForm({ mode }: { mode: Mode }) {
     setFailed(false);
     try {
       const result = await api<{ message: string }>(`/${path}`, { method: "POST", body: JSON.stringify(body) });
+      if (token) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       setMessage(result.message);
       setComplete(true);
       form.reset();
@@ -106,7 +135,11 @@ export function AccountForm({ mode }: { mode: Mode }) {
   else if (mode === "reset-password" && !token) content = <p>This reset link is missing or expired. <Link className="text-link" href="/forgot-password">Request a new link</Link></p>;
   else content = <>
     {mode === "account" && <p className="mb-5">Signed in as <strong>{session.data?.email}</strong></p>}
+    {mode === "account" && session.data && (session.data.username
+      ? <p className="mb-5">Username: <strong>{session.data.username}</strong></p>
+      : <ClaimUsername onSaved={() => void session.refetch()}/>)}
     <form className="controls" onSubmit={e => void submit(e)}>
+      {mode === "signup" && <UsernameField/>}
       {needsEmail && <label className="field">Email<input name="email" type="email" required autoComplete="email"/></label>}
       {mode === "account" && <PasswordField label="Current password" name="current_password" current/>}
       {needsPassword && <>

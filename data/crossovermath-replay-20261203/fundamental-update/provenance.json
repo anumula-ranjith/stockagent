@@ -1,0 +1,12 @@
+{
+  "sectors": "https://www.motilaloswalmf.com/content/dam/motilal-mf/downloads/mf/month-end-portfolio/2026/oct/Scheme%20Portfolio%20Details%20September%202026.xlsx",
+  "sector_http_last_modified": "Tue, 13 Oct 2026 05:16:28 GMT",
+  "taxonomy": "https://nsearchives.nseindia.com/web/sites/default/files/inline-files/nse-indices_industry-classification-structure-2023-07.pdf",
+  "financials": "https://www.nseindia.in/companies-listing/corporate-integrated-filing",
+  "pe": "https://archives.nseindia.com/content/equities/peDetail/PE_DDMMYY.csv",
+  "corporate_actions": "Prior replay dated NSE corporate-action archives",
+  "hindalco_identity_crosscheck": "https://www.hindalco.com/media/press-releases/hindalco-results-q2fy27",
+  "fundamental_rows": 33295,
+  "sector_rows": 501,
+  "input_hash": "a4d4ff3bfff5bec458cad13c13c1024ad25fd3920b745186f0e3dab4b6dee1b8"
+}

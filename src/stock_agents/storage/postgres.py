@@ -176,6 +176,7 @@ class User(Base):
     __tablename__ = "users"
     id = Column(Uuid(as_uuid=False), primary_key=True, server_default=text("gen_random_uuid()"))
     email = Column(String, unique=True, nullable=False)
+    username = Column(String(32), unique=True)
     hashed_pwd = Column(String)
     clerk_subject = Column(String, unique=True)
     email_verified = Column(Boolean, nullable=False, server_default=text("true"))

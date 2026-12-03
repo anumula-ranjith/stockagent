@@ -17,10 +17,13 @@ from redis.exceptions import RedisError
 from stock_agents.api.auth import CurrentUser
 from stock_agents.common.price_basis import indicator_closes
 from stock_agents.common.snapshot_cache import SnapshotCache
+from stock_agents.engine.rank_universe import universe_metadata
+from stock_agents.engine.ranker_inputs import MEMBERS
 from stock_agents.ingest.screen_indices import CAP_INDEX, INDEX_FILES
 from stock_agents.jobs.pipelines import TZ, market_calendar
 from stock_agents.sources.angel_session import connection_status
 from stock_agents.storage.warehouse import connect
+from stock_agents.factors.screen_technical import TechnicalPeriods, TechnicalRule, catalog, compute
 
 router = APIRouter(tags=["screener"])
 Rule = Literal["any", "above", "below", "cross_up", "cross_down"]
@@ -33,7 +36,7 @@ class RangeLevel(BaseModel):
     value: float = Field(ge=-10000, le=10000, allow_inf_nan=False)
 
 
-class IndicatorPeriods(BaseModel):
+class IndicatorPeriods(TechnicalPeriods):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     ema_fast: int = Field(9, ge=1, le=199)
     ema_slow: int = Field(21, ge=2, le=200)
@@ -51,6 +54,7 @@ class IndicatorPeriods(BaseModel):
 
 
 class Screen(IndicatorPeriods):
+    session_scope: Literal['latest','today'] = 'latest'
     screen_universe: bool = False
     index_code: str = "NIFTY500"
     cap: Literal["large", "mid", "small"] | None = None
@@ -65,6 +69,8 @@ class Screen(IndicatorPeriods):
     range_mode: Literal["all", "any"] = "all"
     ema_rule: Rule = "any"
     macd_rule: Rule = "any"
+    technical_rules: list[TechnicalRule] = Field(default_factory=list, max_length=12)
+    technical_mode: Literal['all','any'] = 'all'
 
     @model_validator(mode="after")
     def known_index(self):
@@ -74,6 +80,11 @@ class Screen(IndicatorPeriods):
 
 
 class ScreenRow(BaseModel):
+    ema_event_fast: float | None = None
+    ema_event_slow: float | None = None
+    ema_previous_fast: float | None = None
+    ema_previous_slow: float | None = None
+    technical: dict[str, float | None] = Field(default_factory=dict)
     ticker: str
     industry: str | None
     cap: str | None
@@ -97,7 +108,16 @@ class ScreenRow(BaseModel):
     macd_cross: Literal["up", "down", "none"] | None
 
 
+class TechnicalDefinition(BaseModel):
+    key: str
+    label: str
+    group: str
+    unit: str
+
+
 class ScreenResult(BaseModel):
+    screen_notice: str | None = None
+    technical_catalog: list[TechnicalDefinition] = Field(default_factory=list)
     export_version: str
     asof: date | None
     price_source: str | None = None
@@ -134,48 +154,41 @@ class History:
     open: pd.DataFrame | None = None
     latest_sources: dict[str, str] = field(default_factory=dict)
     latest_trades: dict[str, datetime] = field(default_factory=dict)
+    volume: pd.DataFrame | None = None
 
 
-def load_history() -> History:
-    today = date.today()
+def load_history(*, asof: date | None = None) -> History:
+    today = asof or date.today()
     with connect(read_only=True) as db:
         members = pd.Index(
             db.execute(
+                MEMBERS + " ORDER BY ticker" if asof else
                 """SELECT DISTINCT m.ticker FROM index_membership m JOIN symbology s USING (ticker)
                WHERE m.index_code='NIFTY500' AND m.left_on IS NULL AND s.active
                  AND m.known_on <= ? AND m.joined_on <= ? ORDER BY m.ticker""",
-                [today, today],
+                [today] * (3 if asof else 2),
             )
             .scalars()
             .all(),
             name="ticker",
         )
-        groups: dict[str, set[str]] = {}
-        for code, ticker in db.execute(
-            """SELECT index_code,ticker FROM index_membership WHERE left_on IS NULL
-               AND known_on <= ? AND joined_on <= ? AND index_code = ANY(?)""",
-            [today, today, [*INDEX_FILES, "NSE_FO"]],
-        ):
-            groups.setdefault(code, set()).add(ticker)
-        industries = dict(db.execute(
-            """SELECT DISTINCT ON (ticker) ticker, industry FROM classification
-               WHERE ticker = ANY(?) AND source='nse_indices' AND known_date <= ?
-               AND effective_date <= ? AND NULLIF(TRIM(industry),'') IS NOT NULL
-               ORDER BY ticker, effective_date DESC, known_date DESC""",
-            [members.tolist(), today, today],
-        ).all())
-        active = pd.Index(db.execute("SELECT ticker FROM symbology WHERE active").scalars().all(),
-                          name="ticker")
+        if asof and members.empty:
+            raise HTTPException(404, f"No stored Nifty 500 membership for {asof}.")
+        groups, classifications = universe_metadata(db, today)
+        industries = {ticker: classifications[ticker] for ticker in members if ticker in classifications}
+        active = members if asof else pd.Index(
+            db.execute("SELECT ticker FROM symbology WHERE active").scalars().all(), name="ticker")
         rows = db.execute(
             """SELECT DISTINCT ON (ticker,date) ticker,date,close,high,low,adj_close,open,
-                      source,exchange_trade_at
+                      source,exchange_trade_at,volume
                FROM prices_daily WHERE ticker = ANY(?) AND date BETWEEN ? AND ?
                  AND known_date <= ? AND volume > 0 AND source IN ('angel_one','eodhd','nse_bhavcopy')
-               ORDER BY ticker,date,(source='angel_one') DESC,(adj_close IS NULL),(source='eodhd') DESC""",
+               ORDER BY ticker,date,(source='nse_bhavcopy' AND adj_close>0) DESC NULLS LAST,
+                        (source='angel_one') DESC,(adj_close IS NULL),(source='eodhd') DESC""",
             [active.tolist(), today - timedelta(days=1100), today, today],
         ).all()
     data = pd.DataFrame(rows, columns=["ticker", "date", "close", "high", "low", "adj_close", "open",
-                                       "source", "exchange_trade_at"])
+                                       "source", "exchange_trade_at", "volume"])
     data["date"] = pd.to_datetime(data["date"])
 
     def wide(field: str):
@@ -193,7 +206,7 @@ def load_history() -> History:
                    wide("low").loc[raw.index] * scale, raw, groups, industries,
                    open=wide("open").loc[raw.index] * scale,
                    latest_sources=latest.source.to_dict(),
-                   latest_trades=latest.exchange_trade_at.dropna().to_dict())
+                   latest_trades=latest.exchange_trade_at.dropna().to_dict(), volume=wide('volume').loc[raw.index])
 
 
 _history = SnapshotCache(capacity=1)
@@ -244,15 +257,15 @@ def heikin_ashi(opening: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame,
     return pd.DataFrame(bodies, index=close.index, columns=close.columns), ha_close
 
 
-def evaluate(h: History, q: Screen) -> dict:
+def evaluate(h: History, q: Screen, *, us: bool = False) -> dict:
     members = h.members
     group_codes = []
-    if q.index_code != "NIFTY500":
+    if q.index_code != ("SP500" if us else "NIFTY500"):
         group_codes.append(q.index_code)
     if q.cap:
-        group_codes.append(CAP_INDEX[q.cap])
+        group_codes.append(q.cap if us else CAP_INDEX[q.cap])
     if q.fo_only:
-        group_codes.append("NSE_FO")
+        group_codes.append("US_OPTIONS" if us else "NSE_FO")
     for code in group_codes:
         if code not in h.groups:
             raise HTTPException(503, f"Membership for {code} has not been loaded.")
@@ -267,9 +280,10 @@ def evaluate(h: History, q: Screen) -> dict:
         return dates[-1 - ago].date().isoformat() if len(dates) > ago else None
 
     result = dict(
+        technical_catalog=catalog(q),
         asof=session(0),
         members=len(members),
-        index_options={"NIFTY500": "Nifty 500", **{
+        index_options={"SP500": "S&P 500"} if us else {"NIFTY500": "Nifty 500", **{
             code: details[0] for code, details in INDEX_FILES.items() if code in h.groups
         }},
         industries=sorted(set(h.industries.values())),
@@ -284,6 +298,12 @@ def evaluate(h: History, q: Screen) -> dict:
     result["exchange_trade_at"] = max((h.latest_trades[t] for t in members if t in h.latest_trades), default=None)
     if asof is None or members.empty:
         return result
+    if q.session_scope == 'today':
+        from zoneinfo import ZoneInfo
+        today = datetime.now(ZoneInfo('America/New_York') if us else TZ).date()
+        if asof.date() != today:
+            result['screen_notice'] = f'No stored price bars for today ({today.isoformat()}). Latest available session: {asof.date().isoformat()}. Previous-session crossovers are not shown as today’s signals.'
+            return result
     last = close.iloc[-1]
     cutoff = asof - pd.Timedelta(weeks=52)
     # Compare the latest close with the range BEFORE that session so breakouts can match.
@@ -333,6 +353,17 @@ def evaluate(h: History, q: Screen) -> dict:
     # Express adjusted indicators in latest traded-price units.
     raw = h.raw.loc[asof, members]
     scale = raw / last
+    volume = h.volume.reindex(index=dates,columns=members) if h.volume is not None else close*np.nan
+    technical = compute(close,h.high[members],h.low[members],volume,q)
+    for key,values in {'ema_fast':fast,'ema_slow':slow,'macd':macd,'macd_signal':line,'macd_hist':macd-line}.items():
+        technical[key]=values.iloc[-1]
+    for item in result['technical_catalog']:
+        if item['unit']=='price':technical[item['key']] *= scale
+    if q.technical_rules:
+        matches = [technical[r.metric].ge(r.value) if r.operator=='at_least' else technical[r.metric].le(r.value) for r in q.technical_rules]
+        combined=matches[0]
+        for match in matches[1:]:combined=combined & match if q.technical_mode=='all' else combined | match
+        selected &= combined
     frame = (
         pd.DataFrame(
             {
@@ -349,6 +380,10 @@ def evaluate(h: History, q: Screen) -> dict:
                 "heikin_ashi_transition": ha_event,
                 "ema_fast": fast.iloc[-1] * scale,
                 "ema_slow": slow.iloc[-1] * scale,
+                "ema_previous_fast": fast.iloc[-2-q.ema_sessions_ago]*scale if len(fast)>1+q.ema_sessions_ago else last*np.nan,
+                "ema_previous_slow": slow.iloc[-2-q.ema_sessions_ago]*scale if len(slow)>1+q.ema_sessions_ago else last*np.nan,
+                "ema_event_fast": fast.iloc[-1-q.ema_sessions_ago]*scale if len(fast)>q.ema_sessions_ago else last*np.nan,
+                "ema_event_slow": slow.iloc[-1-q.ema_sessions_ago]*scale if len(slow)>q.ema_sessions_ago else last*np.nan,
                 "ema_cross": ema_event,
                 "macd": macd.iloc[-1] * scale,
                 "macd_signal": line.iloc[-1] * scale,
@@ -360,11 +395,13 @@ def evaluate(h: History, q: Screen) -> dict:
         .round(4)
     )
     frame = frame.rename_axis("ticker").reset_index()
-    cap_by_ticker = {ticker: cap for cap, code in CAP_INDEX.items()
+    cap_by_ticker = {ticker: cap for cap, code in ((key, key if us else value) for key, value in CAP_INDEX.items())
                      for ticker in h.groups.get(code, set())}
     frame["cap"] = frame["ticker"].map(cap_by_ticker)
     frame["industry"] = frame["ticker"].map(h.industries)
     frame = frame.astype(object)
+    technical = technical.round(4).astype(object).where(technical.notna(),None)
+    frame['technical'] = frame['ticker'].map(technical.to_dict('index'))
     result.update(
         priced=int(last.notna().sum()),
         range_coverage=int(covered.sum()),
@@ -456,6 +493,7 @@ def stock_indicators(ticker: str, periods: Screen, _user: CurrentUser):
                                             "above_high_pct": None, "below_low_pct": None,
                                             "heikin_ashi_rule": "any",
                                             "range_levels": [],
+                                            "technical_rules": [],
                                             "ema_rule": "any", "macd_rule": "any"})
     result = evaluate(single, unfiltered)
     filtered = evaluate(single, filters)

@@ -53,6 +53,7 @@ from stock_agents.api import (
     personal,
     ranker,
     screener,
+    strategies,
     stock_profile,
 )
 from stock_agents.api.auth import AdminUser, CurrentUser
@@ -124,6 +125,7 @@ app.include_router(admin.router)
 app.include_router(job_routes.router)
 app.include_router(diagnostics.router)
 app.include_router(screener.router)
+app.include_router(strategies.router)
 app.include_router(ranker.router)
 app.include_router(stock_profile.router)
 app.include_router(personal.router)

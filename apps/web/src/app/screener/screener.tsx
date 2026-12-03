@@ -17,7 +17,7 @@ import { ResultSettings } from "./result-settings";
 import { stockHref } from "@/lib/stock-context";
 
 import { screenQuery } from "@/lib/screener-query";
-import { defaultScreen, intradayLabel, savedScreen, screenStorageKey, type ScreenFilters } from "@/lib/screen-filters";
+import { marketDefaults, intradayLabel, savedScreen, screenStorageKey, type ScreenFilters } from "@/lib/screen-filters";
 const capLabels: Record<string, string> = {large: "Large cap", mid: "Mid cap", small: "Small cap"};
 type Row = components["schemas"]["ScreenRow"];
 const number = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
@@ -25,17 +25,18 @@ const day = (iso: string | null) => iso
   ? new Intl.DateTimeFormat("en-IN", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"}).format(new Date(iso))
   : "Unavailable";
 
-function resultsColumns(screen: ScreenFilters): ColumnDef<Row>[] {
+function resultsColumns(screen: ScreenFilters, us: boolean): ColumnDef<Row>[] {
   const values: [keyof Row, string][] = [
-    ["close", "Latest price · ₹"], ["below_high_pct", "% below high"], ["below_low_pct", "% below low"],
+    ["high_52w", us ? "Range high · $" : "Range high · ₹"], ["low_52w", us ? "Range low · $" : "Range low · ₹"],
+    ["close", us ? "Latest price · $" : "Latest price · ₹"], ["below_high_pct", "% below high"], ["below_low_pct", "% below low"],
     ["above_high_pct", "% above high"], ["above_low_pct", "% above low"],
-    ["high_52w", "52w high"], ["low_52w", "52w low"],
     ["heikin_ashi_color", "Heikin Ashi candle"], ["heikin_ashi_transition", "Heikin Ashi turn"],
   ];
   return [{accessorKey: "ticker", header: "Ticker", cell: ({row}) =>
-    <StockTicker ticker={row.original.ticker} href={stockHref(row.original.ticker, {screen})}/>},
+    us ? <a href={`/us/stocks/${encodeURIComponent(row.original.ticker)}`}>{row.original.ticker}</a> : <StockTicker ticker={row.original.ticker} href={stockHref(row.original.ticker, {screen})}/>},
     {accessorKey: "cap", header: "Cap segment", cell: ({row}) => capLabels[row.original.cap ?? ""] ?? "—"},
     {accessorKey: "industry", header: "Industry", cell: ({row}) => row.original.industry ?? "—"},
+    {id:"range_period", header:"Range period", cell:()=>"52 weeks"},
   ...values.map(([key, header]) => ({accessorKey: key, header, cell: ({row}: {row: {original: Row}}) => {
     const v = row.original[key];
     if (v == null) return <span title="Insufficient price history">—</span>;
@@ -46,27 +47,34 @@ function resultsColumns(screen: ScreenFilters): ColumnDef<Row>[] {
   }}))];
 }
 
-export function Screener() {
+export function Screener({us = false}: {us?: boolean} = {}) {
   const session = useSession();
   if (session.isPending) return <State>Checking session…</State>;
   if (session.error) return <State error>{session.error.message}</State>;
-  if (!session.data) return <SignInNotice next="/screener">Sign in to screen the locally stored market data.</SignInNotice>;
-  return <AccountScreen key={session.data.id} user={session.data.id}/>;
+  if (!session.data) return <SignInNotice next={us ? "/us/screener" : "/screener"}>Sign in to screen the locally stored market data.</SignInNotice>;
+  return <AccountScreen us={us} key={String(us)+session.data.id} user={session.data.id}/>;
 }
 
-function AccountScreen({user}: {user: string}) {
-  const [applied, apply] = useState(() => savedScreen(user));
+// Restore normal filters without retaining invisible query/indicator conditions.
+function normalFilters(saved: ScreenFilters, us: boolean): ScreenFilters {
+  return {...marketDefaults(us), index_code:saved.index_code, cap:saved.cap,
+    industry:saved.industry, fo_only:saved.fo_only, reference:saved.reference,
+    distance:saved.distance, heikin_ashi_rule:saved.heikin_ashi_rule};
+}
+
+function AccountScreen({user, us}: {user: string; us: boolean}) {
+  const [applied, apply] = useState(() => normalFilters(savedScreen(user, us), us));
   const [draft, setDraft] = useState(applied);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
-  const query = useQuery({...screenQuery(user, applied), placeholderData: keepPreviousData,
+  const query = useQuery({...screenQuery(user, applied, us), placeholderData: keepPreviousData,
     refetchInterval: 120_000, refetchOnWindowFocus: "always"});
   function save(next: ScreenFilters) {
     setSearch("");
     if (JSON.stringify(applied) === JSON.stringify(next)) void query.refetch();
     else apply(next);
     try {
-      window.localStorage.setItem(screenStorageKey(user), JSON.stringify(next));
+      window.localStorage.setItem(screenStorageKey(user, us), JSON.stringify(next));
       setStatus("Filters saved in this browser.");
     } catch { setStatus("Filters applied for this visit. Browser storage is unavailable."); }
   }
@@ -81,9 +89,9 @@ function AccountScreen({user}: {user: string}) {
   const data = query.data;
   const rows = data?.rows.filter(r => r.ticker.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   return <div className={styles.layout}>
-    <AngelMarketStatus user={user}/>
-    <UniverseFilters draft={draft} set={set} data={data}/>
-    <form onSubmit={submit} className={styles.filter}>
+    {!us && <AngelMarketStatus user={user}/>}
+    <UniverseFilters us={us} draft={draft} set={set} data={data}/>
+    <form onSubmit={submit} className={styles.filter} onInvalidCapture={event=>{(event.target as HTMLElement).closest('details')?.setAttribute('open','');}}>
       <h2>Screen filters</h2>
       <fieldset><legend>52-week range</legend>
         <RangeFields screen={draft} change={set}/>
@@ -93,13 +101,14 @@ function AccountScreen({user}: {user: string}) {
         <p className={styles.note}>Compares the latest stored daily candle with the previous trading session. Doji candles do not count as a color change.</p>
       </fieldset>
       <div className={styles.actions}><Button type="submit">Save and apply</Button>
-        <Button type="button" variant="ghost" onClick={() => {setDraft(defaultScreen); save(defaultScreen);}}>Reset</Button></div>
+        <Button type="button" variant="ghost" onClick={() => {const next = marketDefaults(us); setDraft(next); save(next);}}>Reset</Button></div>
       {status && <p role="status" className={styles.note}>{status}</p>}
     </form>
     <section className={styles.results} aria-label="Screen results" aria-busy={query.isFetching}>
       {query.isFetching && data && <p role="status">{query.isPlaceholderData
         ? "Updating results… Showing the previous screen until the new results arrive." : "Refreshing prices…"}</p>}
       {query.isError ? <State error>{query.error.message}</State> : !data ? <State>Screening the selected universe…</State> : <>
+        {data.screen_notice && <p role="status">{data.screen_notice}</p>}
         <div className={styles.stats}>
           <div><span>Latest price session</span><strong>{day(data.asof)}</strong>{data.priced > 0 && <span>{intradayLabel(data) ?? "Daily close"}</span>}</div>
           <div><span>Selected constituents</span><strong>{data.members}</strong></div>
@@ -107,13 +116,13 @@ function AccountScreen({user}: {user: string}) {
           <div><span>52-week range coverage</span><strong>{data.range_coverage}</strong></div>
         </div>
         <div className="surface">
-          <DataTable columns={resultsColumns(data.filters)} data={rows} label="Nifty screener results" empty="No constituents match these filters."
+          <DataTable columns={resultsColumns(data.filters, us)} data={rows} label={us ? "S&P 500 screener results" : "Nifty screener results"} empty="No constituents match these filters."
             renderToolbar={sorted => <div className={styles.resultHead}>
               <div><h2>{rows.length} matching stocks</h2><p>Daily Heikin Ashi · {day(data.asof)}</p></div>
               <div className={styles.resultTools}><label className="field">Find a result<input type="search" value={search} placeholder="Ticker"
                 onChange={e => setSearch(e.target.value)}/></label>
-                <ResultSettings updating={query.isPlaceholderData} selection={{filters: data.filters, version: data.export_version,
-                  tickers: sorted.map(row => row.ticker), asof: data.asof}}/></div>
+                {!us && <ResultSettings updating={query.isPlaceholderData} selection={{filters: data.filters, version: data.export_version,
+                  tickers: sorted.map(row => row.ticker), asof: data.asof}}/>}</div>
             </div>}/>
         </div>
         <p className={styles.note}>The latest price is compared with adjusted highs and lows from the preceding 52 calendar weeks, excluding the latest session so new highs and lows can match. A listing must span the window and cover at least 95% of observed sessions. Heikin Ashi uses daily OHLC prices. A dash means history is unavailable.</p>

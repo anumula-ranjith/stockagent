@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { csvDownload, inr, signed, type PortfolioDetail, type PortfolioRow } from "@/lib/personal-types";
 import s from "./workspace.module.css";
 import { AngelOnePanel } from "./angel-one";
+import { StrategyCandidates } from "./strategy-candidates";
 
 const today = () => new Date().toLocaleDateString("en-CA", {timeZone:"Asia/Kolkata"});
 const pct = (n:number) => `${n.toFixed(1)}%`;
@@ -100,7 +101,8 @@ export function PortfolioWorkspace() {
               <td>{amount(row.market_value)}</td><td className={(row.unrealized_pnl??0)>=0?s.up:s.down}>{row.unrealized_pnl==null?"—":signed(row.unrealized_pnl)}</td>
               <td>{row.weight_pct==null?"—":<span className={s.weight}><i style={{width:pct(row.weight_pct)}}/>{pct(row.weight_pct)}</span>}</td></tr>)}</tbody></table>
             {!report.holdings.length && <State>No open holdings. Add cash, then record a buy.</State>}</div></section>
-        <section className="surface"><div className="surface-top"><h2 className="section-title">Record activity</h2><span className="subtle">Buys require cash; sells require owned shares.</span></div>
+        <StrategyCandidates portfolio={selected} user={session.data.id} review={value=>{setKind('buy');setTicker(value);document.getElementById('portfolio-record-activity')?.scrollIntoView({behavior:'smooth'});}}/>
+        <section className="surface" id="portfolio-record-activity"><div className="surface-top"><h2 className="section-title">Record activity</h2><span className="subtle">Buys require cash; sells require owned shares.</span></div>
           <form className={s.entryForm} onSubmit={submitTrade}>
             <label className="field">Type<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>
               <option value="buy">Buy</option><option value="sell">Sell</option><option value="deposit">Deposit cash</option><option value="withdrawal">Withdraw cash</option></select></label>

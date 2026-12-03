@@ -21,6 +21,8 @@ app.conf.update(
     broker_connection_timeout=3, broker_transport_options={"visibility_timeout": 14400, "socket_connect_timeout": 3, "socket_timeout": 5},
     task_routes={"quantora.tick": {"queue": "quantora-control"}, "quantora.execute": {"queue": "quantora-pipelines"}, "quantora.company_news": {"queue": "quantora-news"}, "quantora.news_directory": {"queue": "quantora-news"}, "quantora.market_signals": {"queue": "quantora-pipelines"}},
     beat_schedule={
+        "daily-crossover-strategies": {"task": "quantora.strategies", "schedule": crontab(minute="*/15"),
+                                      "options": {"queue": "quantora-pipelines", "expires": 900}},
         "daily-paper-portfolios": {"task": "quantora.daily_picks", "schedule": crontab(minute="*/15"),
                                   "options": {"queue": "quantora-pipelines", "expires": 900}},
         "market-signals-universe": {"task": "quantora.market_signals", "schedule": crontab(hour=6, minute=20), "args": ["sync"], "options": {"queue": "quantora-pipelines", "expires": 3600}},
@@ -116,3 +118,9 @@ def market_signals_task(command="incremental"):
 def daily_picks_task():
     from stock_agents.engine.daily_picks import capture_due
     return {"saved": capture_due()}
+
+
+@app.task(name="quantora.strategies")
+def strategies_task():
+    from stock_agents.engine.strategies import capture_due
+    return capture_due()

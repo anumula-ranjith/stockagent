@@ -60,5 +60,10 @@ export function stockContext(query: StockQuery) {
   }
   const asof = typeof query.asof === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.asof) ? query.asof : undefined;
   const screen = typeof query.screen === "string" ? parseScreen(query.screen) : undefined;
+  if (screen) {
+    for (const key of periodKeys) periods[key] = screen[key];
+    rules.ema_rule = screen.ema_rule;
+    rules.macd_rule = screen.macd_rule;
+  }
   return {periods, rules, settings, asof, screen};
 }

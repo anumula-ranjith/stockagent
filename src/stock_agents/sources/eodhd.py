@@ -143,8 +143,13 @@ class EODHDClient:
             datetime.fromisoformat(item["date"].replace("Z", "+00:00"))
         return result
 
-    def sentiments(self, symbol: str) -> dict[str, Any]:
-        result = self._get("/sentiments", {"s": symbol})
+    def sentiments(self, symbol: str, start: date | None = None, end: date | None = None) -> dict[str, Any]:
+        params = {"s": symbol}
+        if start:
+            params["from"] = start.isoformat()
+        if end:
+            params["to"] = end.isoformat()
+        result = self._get("/sentiments", params)
         if result is None:
             return {}
         if not isinstance(result, dict) or any(not isinstance(items,list) or any(not isinstance(item,dict) for item in items) for items in result.values()):

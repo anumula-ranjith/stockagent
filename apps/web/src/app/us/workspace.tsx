@@ -8,6 +8,7 @@ import {StockReturnLink} from "@/components/stock-return-link";
 import {SignInNotice,State} from "@/components/presentation";
 import {api,type PriceBar} from "@/lib/api";
 import {standardPeriods,standardRules} from "@/lib/stock-context";
+import {UsAgentReadings} from "./agent-readings";
 import {useUsTrades} from "./use-us-trades";
 
 const Chart=dynamic(()=>import("@/components/price-chart"),{ssr:false});
@@ -59,6 +60,7 @@ function Stock({ticker,row,follow}:{ticker:string;row?:Listing;follow:Follow}){
     </section>
     <div className="surface surface-top"><div><h2 className="section-title">Latest IEX trade · {trade?usd.format(trade.price):"—"}</h2><small>{trade?et.format(new Date(trade.time))+" · ":""}{live.mode}</small></div><FollowButton ticker={ticker} follow={follow}/></div>
     <div className="metrics">{[["Last close",last?.close==null?"—":usd.format(last.close)],["Volume",fmt(last?.volume,0)],["Below 250-session high",row?.below==null?"—":fmt(row.below)+"%"],["Above 250-session low",row?.above==null?"—":fmt(row.above)+"%"]].map(([k,v])=><div className="metric" key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
+    <UsAgentReadings ticker={ticker}/>
     <Options ticker={ticker}/><News ticker={ticker}/></>;
 }
 function Directory({rows,page,follow}:{rows:Listing[];page:string;follow:Follow}){

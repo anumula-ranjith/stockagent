@@ -34,7 +34,7 @@ export function LoginForm() {
     } catch (error) {
       setNeedsVerification(error instanceof ApiError && error.status === 403);
       setMessage(error instanceof ApiError && error.status === 401
-        ? "The email or password is incorrect. Please try again."
+        ? "The email, username, or password is incorrect. Please try again."
         : error instanceof Error ? error.message : "Sign-in failed. Try again.");
       setPending(false);
     }
@@ -42,7 +42,7 @@ export function LoginForm() {
   if (usesClerk) return <ClerkLogin next={next}/>;
   return <div className="surface login-box">
     <form className="controls" method="post" action="/backend/login" onSubmit={e => void submit(e)}>
-      <label className="field">Email<input type="email" name="email" autoComplete="username" required/></label>
+      <label className="field">Email or username<input type="text" name="email" autoCapitalize="none" spellCheck={false} autoComplete="username" required/></label>
       <PasswordField label="Password" name="password" current/>
       <Link className="text-link" href="/forgot-password">Forgot password?</Link>
       <Button type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"} <ArrowRight size={17}/></Button>

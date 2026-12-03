@@ -9,7 +9,7 @@ import type { Report } from "@/lib/report";
 import { dateLabel } from "@/lib/utils";
 import { State } from "./presentation";
 
-const palette = ["var(--accent)", "#a37a32", "var(--long)", "var(--short)"];
+import styles from "./history-chart.module.css";
 const labelStyle = { color: "var(--ink)", background: "var(--panel)", borderColor: "var(--line)" };
 
 export function EquityChart({ data }: { data: Report["equity_curve"] }) {
@@ -43,16 +43,16 @@ export function HistoryChart({ points }: { points: HistoryPoint[] }) {
   }
   const data = Array.from(rows.values()).sort((a,b) => a.date.localeCompare(b.date));
   if (!available.size) return <State>No observed historical scores are available for this ticker.</State>;
-  return <div className="chart-area" role="img" aria-label="Agent scores over time from zero to one hundred">
+  return <div className={`chart-area ${styles.chart}`} role="img" aria-label="Agent scores over time from zero to one hundred">
     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
       <LineChart data={data} margin={{ top: 12, right: 12, bottom: 4, left: 1 }}>
         <CartesianGrid stroke="var(--line)" vertical={false}/>
         <XAxis dataKey="date" tickFormatter={dateLabel} minTickGap={36} tick={{ fontSize: 11, fill: "var(--muted)" }}/>
-        <YAxis domain={[0,100]} width={36} tick={{ fontSize: 11, fill: "var(--muted)" }}/>
-        <Tooltip labelFormatter={value => dateLabel(String(value))} contentStyle={labelStyle}/>
-        <Legend/>
-        {agents.map((agent,i) => available.has(agent) && <Line key={agent} dataKey={agent} name={agentLabels[agent]}
-          stroke={palette[i]} strokeWidth={2} dot={data.length <= 7} isAnimationActive={false}/>)}
+        <YAxis domain={[0,100]} ticks={[0,25,50,75,100]} allowDecimals={false} width={36} tick={{ fontSize: 11, fill: "var(--muted)" }}/>
+        <Tooltip formatter={value => Math.round(Number(value)).toString()} labelFormatter={value => dateLabel(String(value))} contentStyle={{ ...labelStyle, borderRadius: 10 }}/>
+        <Legend iconType="line" iconSize={18}/>
+        {agents.map((agent) => available.has(agent) && <Line key={agent} dataKey={agent} name={agentLabels[agent]}
+          stroke={`var(--${agent})`} strokeWidth={2.5} activeDot={{ r: 5 }} dot={data.length <= 7} isAnimationActive={false}/>)}
       </LineChart>
     </ResponsiveContainer>
   </div>;

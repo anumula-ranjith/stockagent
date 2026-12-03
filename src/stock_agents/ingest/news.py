@@ -34,7 +34,7 @@ def ingest_news(
         wanted = set(tickers)
         univ = [(t, s) for t, s in univ if t in wanted]
     today = date.today()
-    cutoff = datetime.now(UTC) - timedelta(days=7)
+    cutoff = datetime.now(UTC) - timedelta(days=30)
     inserted = 0
     failures = 0
     def fetch(member):

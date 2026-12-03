@@ -1,0 +1,875 @@
+    NSE Indices Ltd.
+
+    Industry Classification Structure
+
+
+    July 2023
+               MES_Code              Macro            Sect_Code              Sector           Ind_Code               Industry             Basic_Ind_Code             Basic Industry                               Definition
+                                   Economic
+                                     Sector
+              IN01              Commodities           IN0101           Chemicals              IN010101        Chemicals &                IN010101001              Commodity                   Manufacturers of basic and industrial
+                                                                                                              Petrochemicals                                      Chemicals                   chemicals like synthetic fibres, films,
+                                                                                                                                                                                              organic and inorganic chemicals etc.
+                                                                                                                                         IN010101002              Specialty                   Manufacturers of chemicals used in the
+                                                                                                                                                                  Chemicals                   manufacture of a variety of products, like
+                                                                                                                                                                                              fine chemicals, additives, advanced
+                                                                                                                                                                                              polymers, explosives, adhesives, printing
+                                                                                                                                                                                              inks, sealants, dyes, pigments, coatings
+                                                                                                                                                                                              etc.
+                                                                                                                                         IN010101003              Carbon Black                Manufacturers of carbon black
+                                                                                                                                         IN010101004              Dyes And Pigments           Manufacturer, supplier and distributor of
+                                                                                                                                                                                              dyes and pigments
+                                                                                                                                         IN010101005              Explosives                  Manufacturer, supplier and exporter of
+                                                                                                                                                                                              commercial explosives and explosive
+                                                                                                                                                                                              accessories
+                                                                                                                                         IN010101006              Petrochemicals              Manufacturer, supplier and distributor of
+                                                                                                                                                                                              petrochemical products like propylene
+                                                                                                                                                                                              oxide, propylene glycols and polyols etc.
+                                                                                                                                                                                              Also includes manufacturers of nylon,
+                                                                                                                                                                                              polyester and acrylic fibres, plastics (not
+                                                                                                                                                                                              covered under Plastic Products -
+                                                                                                                                                                                              Consumer under Consumer Discretionary
+                                                                                                                                                                                              and Plastic Products - Industrial under
+                                                                                                                                                                                              Manufacturing) etc.
+                                                                                                                                         IN010101007              Printing Inks               Manufacturers and distributor of printing
+                                                                                                                                                                                              inks and allied material
+                                                                                                                                         IN010101008              Trading - Chemicals         Trading companies and distributors of
+                                                                                                                                                                                              chemicals
+                                                                                                                                         IN010101009              Industrial Gases            Producer or supplier of industrial gases
+                                                                                              IN010102        Fertilizers &              IN010102001              Fertilizers                 Manufacturers of fertilizers
+                                                                                                              Agrochemicals
+
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                           1
+              MES_Code               Macro            Sect_Code             Sector           Ind_Code               Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                   Economic
+                                     Sector
+                                                                                                                                        IN010102002              Pesticides &               Manufacturers of agrochemicals and
+                                                                                                                                                                 Agrochemicals              pesticides
+                                                     IN0102            Construction          IN010203        Cement & Cement            IN010203001              Cement & Cement            Manufacturer, supplier and distributor of
+                                                                       Materials                             Products                                            Products                   cement, cement products
+                                                                                             IN010204        Other                      IN010204001              Other Construction         Other construction material such as
+                                                                                                             Construction                                        Materials                  supplier of sand etc. It excludes
+                                                                                                             Materials                                                                      companies dealing with granites, marbles,
+                                                                                                                                                                                            etc. which are classified as separate basic
+                                                                                                                                                                                            industry under Consumer Discretionary
+                                                     IN0103            Metals &              IN010301        Ferrous Metals             IN010301001              Ferro & Silica             Manufacturers and distributor of ferro
+                                                                       Mining                                                                                    Manganese                  silico manganese like ferro alloys,
+                                                                                                                                                                                            briquette, fly ash bricks etc.
+                                                                                                                                        IN010301002              Pig Iron                   Manufacturers and distributor of pig iron
+                                                                                                                                        IN010301003              Sponge Iron                Manufacturers and distributor of sponge
+                                                                                                                                                                                            iron
+                                                                                                                                        IN010301004              Iron & Steel               Manufacturers of Iron & steel
+                                                                                             IN010302        Non - Ferrous              IN010302001              Aluminium                  Mining, processing, manufacturing and
+                                                                                                             Metals                                                                         distributing the aluminium
+                                                                                                                                        IN010302002              Copper                     Producer and distributor of copper
+                                                                                                                                        IN010302003              Zinc                       Producer and distributor of zinc
+                                                                                                                                        IN010302004              Precious Metals            Mining, manufacturing and distributing
+                                                                                                                                                                                            precious materials like gold, silver,
+                                                                                                                                                                                            platinum etc.  Includes investment trusts
+                                                                                                                                                                                            where underlying is gold or similar
+                                                                                                                                                                                            precious metals
+                                                                                             IN010303        Diversified Metals         IN010303001              Diversified Metals         Companies engaged in manufacturing and
+                                                                                                                                                                                            mining of diversified metals
+                                                                                             IN010304        Minerals & Mining          IN010304001              Industrial Minerals        Mining, producing and distributing
+                                                                                                                                                                                            industrial materials (excluding Coal which
+                                                                                                                                                                                            has been classified under 'Energy')
+                                                                                             IN010305        Metals & Minerals          IN010305001              Trading - Metals           Trading companies and distributors of
+                                                                                                             Trading                                                                        metals (excluding precious metals)
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                        2
+              MES_Code               Macro           Sect_Code              Sector           Ind_Code              Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                  Economic
+                                     Sector
+                                                                                                                                       IN010305002             Trading - Minerals          Trading companies and distributors of
+                                                                                                                                                                                           industrial minerals (excluding Coal trading
+                                                                                                                                                                                           which has been classified under 'Energy')
+                                                     IN0104           Forest                IN010401         Paper, Forest &           IN010401001             Paper & Paper               Manufacturers of paper, paper boards etc.
+                                                                      Materials                              Jute Products                                     Products
+                                                                                                                                       IN010401002             Forest Products             Companies dealing with Timber, Wood,
+                                                                                                                                                                                           Soil, Pulp, Firewood, Cork, Shellac, Cross
+                                                                                                                                                                                           Laminated Timber excluding plywood and
+                                                                                                                                                                                           laminates which is classified as 'Furniture,
+                                                                                                                                                                                           Home Furnishing, Flooring' under
+                                                                                                                                                                                           Consumer Discretionary
+                                                                                                                                       IN010401003             Jute & Jute                 Manufacturers of jute and jute products
+                                                                                                                                                               Products
+              IN02             Consumer              IN0201           Automobile            IN020101         Automobiles               IN020101001             Passenger Cars &            Manufacturer of passenger /utility
+                               Discretionary                          and Auto                                                                                 Utility Vehicles            vehicles including car, bus, taxis, auto
+                                                                      Components                                                                                                           rickshaws etc.
+                                                                                                                                       IN020101002             2/3 Wheelers                Manufacturers of motorcycles, scooters,
+                                                                                                                                                                                           three-wheelers (does not include bicycles
+                                                                                                                                                                                           and tricycles)
+                                                                                                                                       IN020101004             Auto Dealer                 Trading and distribution of passenger cars,
+                                                                                                                                                                                           utility vehicles, 2/3 wheelers
+                                                                                            IN020102         Auto Components           IN020102001             Auto Components             Manufacturers and distributors of
+                                                                                                                                                               & Equipments                accessories for automobiles, batteries,
+                                                                                                                                                                                           fasteners, gas cylinders for automobile
+                                                                                                                                                                                           etc.
+                                                                                                                                       IN020102006             Tyres & Rubber              Manufacturers and distributors of tyres
+                                                                                                                                                               Products                    and rubber products for automobile
+                                                                                                                                       IN020102007             Trading - Auto              Trading and distribution of auto
+                                                                                                                                                               Components                  components
+                                                     IN0202           Consumer              IN020201         Consumer                  IN020201002             Cycles                      Manufacturers and distributors of bicycles
+                                                                      Durables                               Durables                                                                      and tricycles
+                                                                                                                                       IN020201003             Consumer                    Manufacturers and distributor of
+                                                                                                                                                               Electronics                 consumer electronics like television, video
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                       3
+               MES_Code              Macro            Sect_Code             Sector            Ind_Code              Industry             Basic_Ind_Code              Basic Industry                               Definition
+                                   Economic
+                                     Sector
+                                                                                                                                                                                             cassette recorder, DVD player, audio
+                                                                                                                                                                                             equipments, games etc.
+                                                                                                                                         IN020201018             Furniture, Home             Manufacturer/ distributor of furniture,
+                                                                                                                                                                 Furnishing                  carpets, curtains and other home
+                                                                                                                                                                                             furnishing products
+                                                                                                                                         IN020201019             Ceramics                    Manufacturer/ distributor of floor and
+                                                                                                                                                                                             wall tiles
+                                                                                                                                         IN020201020             Granites & Marbles          Manufacturer/ distributor of granites and
+                                                                                                                                                                                             marbles
+                                                                                                                                         IN020201005             Gems, Jewellery             Manufacturers and distributor of gems,
+                                                                                                                                                                 And Watches                 jewellery, watches and other luxury goods
+                                                                                                                                                                                             and accessories including companies
+                                                                                                                                                                                             engaged into cutting & polishing
+                                                                                                                                                                                             diamonds
+                                                                                                                                         IN020201006             Glass - Consumer            Manufacturers and distributor of
+                                                                                                                                                                                             consumer glass products
+                                                                                                                                         IN020201007             Household                   Manufacturers of electric household
+                                                                                                                                                                 Appliances                  appliances like air conditioners, juicers,
+                                                                                                                                                                                             food processors, microwave ovens etc.
+                                                                                                                                         IN020201008             Houseware                   Manufacturers and distributors of other
+                                                                                                                                                                                             household durable products like
+                                                                                                                                                                                             cookware, cutlery, utensils and consumer
+                                                                                                                                                                                             specialties not classified otherwise
+                                                                                                                                         IN020201009             Leather And                 Manufacturers and distributors of leather
+                                                                                                                                                                 Leather Products            products such as belt, leather bags, all
+                                                                                                                                                                                             types of footwear etc.
+                                                                                                                                         IN020201010             Leisure Products            Manufacturers of leisure products and
+                                                                                                                                                                                             equipment including sports equipment,
+                                                                                                                                                                                             gift articles, toys, games etc.
+                                                                                                                                         IN020201011             Plastic Products -          Manufacturers and distributor of plastic
+                                                                                                                                                                 Consumer                    products used in households such as
+                                                                                                                                                                                             suitcase, briefcase and other consumer
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                          4
+              MES_Code               Macro            Sect_Code             Sector           Ind_Code               Industry            Basic_Ind_Code              Basic Industry                              Definition
+                                   Economic
+                                     Sector
+                                                                                                                                                                                            plastic products not covered under
+                                                                                                                                                                                            'Houseware' above
+                                                                                                                                        IN020201012             Plywood Boards/             Manufacturers and distributor of
+                                                                                                                                                                Laminates                   plywood, laminates etc.
+                                                                                                                                        IN020201013             Sanitary Ware               Manufacturer of sanitary ware like
+                                                                                                                                                                                            ceramic plumbing fixtures (as sinks,
+                                                                                                                                                                                            lavatories, or toilet bowls)
+                                                                                                                                        IN020201015             Paints                      Manufacturers and distributors of interior
+                                                                                                                                                                                            and exterior paints
+                                                                                                                                        IN020201016             Diversified                 Any other consumer products not covered
+                                                                                                                                                                consumer products           above
+                                                                                                                                        IN020201017             Footwear                    Companies engaged in manufacturing,
+                                                                                                                                                                                            trading and distribution of all types of
+                                                                                                                                                                                            footwear and related accessories
+                                                     IN0203            Textiles              IN020301        Textiles &                 IN020301001             Garments &                  Manufacturers & distributors of apparels/
+                                                                                                             Apparels                                           Apparels                    garments, knitwears, innerwears etc.
+                                                                                                                                        IN020301002             Other Textile               Manufacturers & distributors of textiles,
+                                                                                                                                                                Products                    fabrics, yarn, silk yarn, blended and
+                                                                                                                                                                                            texturized yarn and related products.
+                                                                                                                                                                                            Includes spinning of cotton/ synthetic/
+                                                                                                                                                                                            other yarn and companies engaged in
+                                                                                                                                                                                            cotton ginning operations
+                                                                                                                                        IN020301003             Trading - Textile           Trading and Distribution of 'garments &
+                                                                                                                                                                Products                    apparels' and 'other textile products'
+                                                                                                                                                                                            where a revenue from each segment
+                                                                                                                                                                                            cannot be determined separately
+                                                     IN0204            Media,                IN020401        Media                      IN020401001             Advertising &               Companies providing advertising, public
+                                                                       Entertainment                                                                            Media Agencies              relations and marketing services. It also
+                                                                       & Publication                                                                                                        includes billboard providers and
+                                                                                                                                                                                            telemarketers.
+                                                                                                                                        IN020401002             Electronic Media            Publisher of newspapers, magazines and
+                                                                                                                                                                                            other periodicals through electronic
+                                                                                                                                                                                            medium
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                        5
+              MES_Code               Macro           Sect_Code              Sector           Ind_Code              Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                   Economic
+                                     Sector
+                                                                                                                                       IN020401003              Web based media            Companies engaged in providing social
+                                                                                                                                                                and service                media, search engines, platforms for
+                                                                                                                                                                                           networking etc. Excludes companies
+                                                                                                                                                                                           operating in online shopping classified
+                                                                                                                                                                                           under E-Retail/ E-Commerce and
+                                                                                                                                                                                           companies providing online directory of
+                                                                                                                                                                                           suppliers and potential buyers for various
+                                                                                                                                                                                           products/ merchandise classified under
+                                                                                                                                                                                           Internet & Catalogue Retail
+                                                                                                                                       IN020401004              Print Media                Publisher of newspapers, magazines and
+                                                                                                                                                                                           other periodicals through print medium
+                                                                                            IN020402         Entertainment             IN020402001              Film Production,           Producers and distributors of movies.
+                                                                                                                                                                Distribution &             Includes theatres and auditoriums
+                                                                                                                                                                Exhibition
+                                                                                                                                       IN020402002              Digital                    Producers and distributors of movies and
+                                                                                                                                                                Entertainment              other entertainment related contents
+                                                                                                                                                                                           through digital, Over the Top (OTT)
+                                                                                                                                                                                           platform.
+                                                                                                                                       IN020402003              Media &                    Producers and distributors of
+                                                                                                                                                                Entertainment              entertainment products and services. It
+                                                                                                                                                                                           includes companies engaged in the
+                                                                                                                                                                                           production, distribution and screening of
+                                                                                                                                                                                           television shows, producers and
+                                                                                                                                                                                           distributors of music and sports teams. It
+                                                                                                                                                                                           excludes production and distribution of
+                                                                                                                                                                                           movies which is classified under 'Film
+                                                                                                                                                                                           Production, Distribution & Exhibition'.
+                                                                                                                                       IN020402004              TV Broadcasting &          Owners of TV channels, includes
+                                                                                                                                                                Software                   broadcasting of TV shows and cable TV
+                                                                                                                                                                Production                 operators and DTH service providers
+                                                                                            IN020403         Printing &                IN020403001              Printing &                 Companies providing service of
+                                                                                                             Publication                                        Publication                commercial printing, publication of books,
+                                                                                                                                                                                           commercial documents etc,
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                       6
+               MES_Code              Macro            Sect_Code              Sector           Ind_Code              Industry             Basic_Ind_Code              Basic Industry                               Definition
+                                   Economic
+                                     Sector
+                                                      IN0205           Realty                IN020501         Realty                     IN020501001             Residential,                Companies engaged in development and
+                                                                                                                                                                 Commercial                  construction of residential/ commercial
+                                                                                                                                                                 Projects                    (offices/shops etc.) properties
+                                                                                                                                         IN020501002             Real Estate related         Companies engaged in providing real
+                                                                                                                                                                 services                    estate related services like real estate
+                                                                                                                                                                                             agents, real estate leasing, real estate
+                                                                                                                                                                                             data analytics etc.
+                                                                                                                                         IN020501003             Real Estate                 Companies or Trusts engaged in
+                                                                                                                                                                 Investment Trusts           ownership, acquisition, development,
+                                                                                                                                                                 (REITs)                     management and operation of real estate
+                                                      IN0206           Consumer              IN020601         Leisure Services           IN020601001             Hotels & Resorts            Owners and operators of hotels, resorts
+                                                                       Services                                                                                                              etc.  Includes investment trusts where
+                                                                                                                                                                                             underlying is 'Hotels and Resorts'
+                                                                                                                                         IN020601002             Restaurants                 Owners and operators of restaurants,
+                                                                                                                                                                                             recreation clubs, bars, coffee shops, fast-
+                                                                                                                                                                                             food, catering service etc.
+                                                                                                                                         IN020601003             Amusement Parks/            Owners and operators of amusement
+                                                                                                                                                                 Other Recreation            parks, Casinos and other recreation
+                                                                                                                                                                                             facilities not covered above
+                                                                                                                                         IN020601004             Wellness                    Owners and operators of wellness
+                                                                                                                                                                                             facilities such as gymnasium, yoga centre,
+                                                                                                                                                                                             beauty parlours, salons etc.
+                                                                                                                                         IN020601005             Tour, Travel                Companies engaged into provision of tour,
+                                                                                                                                                                 Related Services            travel related services. It includes tour
+                                                                                                                                                                                             operators, ticketing, visa processing, hotel
+                                                                                                                                                                                             and vehicle booking etc. It includes
+                                                                                                                                                                                             companies that provide such service
+                                                                                                                                                                                             through digital medium
+                                                                                             IN020602         Other Consumer             IN020602001             Education                   Any stream of education (including IT
+                                                                                                              Services                                                                       education or any specialized training)
+                                                                                                                                                                                             provided in classroom
+                                                                                                                                         IN020602002             E-Learning                  Any stream of education (including IT
+                                                                                                                                                                                             education or any specialized training)
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                          7
+              MES_Code               Macro           Sect_Code              Sector           Ind_Code              Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                   Economic
+                                     Sector
+                                                                                                                                                                                           provided through medium other than
+                                                                                                                                                                                           classroom
+                                                                                                                                       IN020602003              Food Storage               Companies engaged in providing food
+                                                                                                                                                                Facilities                 storage facility
+                                                                                                                                       IN020602004              Other Consumer             Companies providing other consumer
+                                                                                                                                                                Services                   services not classified elsewhere. It
+                                                                                                                                                                                           includes event managers, security
+                                                                                                                                                                                           services, housekeeping services etc.
+                                                                                            IN020603         Retailing                 IN020603001              Speciality Retail          Owners and operators of retail store
+                                                                                                                                                                                           comprising a single class of goods such as
+                                                                                                                                                                                           apparels, electronics, stationary etc.
+                                                                                                                                       IN020603002              Pharmacy Retail            Companies engaged in sale of
+                                                                                                                                                                                           pharmaceutical, provision of health
+                                                                                                                                                                                           related products and services through
+                                                                                                                                                                                           electronic medium
+                                                                                                                                       IN020603003              Diversified Retail         Owners and operators of stores offering
+                                                                                                                                                                                           multiple range of product categories
+                                                                                                                                                                                           (department stores)
+                                                                                                                                       IN020603004              E-Retail/ E-               Companies that earn significant revenue
+                                                                                                                                                                Commerce                   from provision of products or services
+                                                                                                                                                                                           predominantly through electronic medium
+                                                                                                                                                                                           such as internet.
+                                                                                                                                       IN020603005              Internet &                 Companies providing online directory of
+                                                                                                                                                                Catalogue Retail           suppliers and potential buyers for various
+                                                                                                                                                                                           products/ merchandise
+                                                                                                                                       IN020603006              Distributors               Distributors and wholesalers of general
+                                                                                                                                                                                           merchandise not classified elsewhere
+              IN03              Energy               IN0301           Oil, Gas &            IN030101         Gas                       IN030101001              Gas                        Companies engaged in marketing and/ or
+                                                                      Consumable                                                                                Transmission/Mark          transportation of gases
+                                                                      Fuels                                                                                     eting
+                                                                                                                                       IN030101003              LPG/CNG/PNG/LN             Companies engaged in distribution of LPG,
+                                                                                                                                                                G Supplier                 CNG, PNG and LNG
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                       8
+               MES_Code              Macro            Sect_Code              Sector           Ind_Code               Industry             Basic_Ind_Code             Basic Industry                               Definition
+                                   Economic
+                                     Sector
+                                                                                                                                         IN030101004              Trading - Gas               Companies engaged in the activity of
+                                                                                                                                                                                              trading in gas
+                                                                                              IN030102        Oil                        IN030102001              Oil Exploration &           Companies engaged in the exploration
+                                                                                                                                                                  Production                  and production of oil
+                                                                                                                                         IN030102002              Offshore Support            Companies providing offshore drilling
+                                                                                                                                                                  Solution Drilling           services to oil companies
+                                                                                                                                         IN030102003              Oil Storage &               Companies engaged in providing storage
+                                                                                                                                                                  Transportation              and transportation facility for oil
+                                                                                                                                                                                              companies
+                                                                                                                                         IN030102004              Oil Equipment &             Manufacturers of equipment for and
+                                                                                                                                                                  Services                    providers of services to the oil and gas
+                                                                                                                                                                                              industry
+                                                                                              IN030103        Petroleum                  IN030103001              Refineries &                Companies engaged in the refining and
+                                                                                                              Products                                            Marketing                   marketing of oil, gas and petroleum
+                                                                                                                                                                                              products
+                                                                                                                                         IN030103002              Lubricants                  Manufacturers and distributors of
+                                                                                                                                                                                              lubricants
+                                                                                              IN030104        Consumable Fuels           IN030104001              Coal                        Companies engaged in exploration, mining
+                                                                                                                                                                                              and distribution of coal, coke and lignite
+                                                                                                                                                                                              etc.
+                                                                                                                                         IN030104002              Trading - Coal              Companies engaged in trading and
+                                                                                                                                                                                              distribution of coal, coke and lignite etc.
+              IN04              Fast Moving           IN0401           Fast Moving            IN040101        Agricultural Food          IN040101001              Edible Oil                  Producers and distributors of edible oil
+                                Consumer                               Consumer                               & other Products
+                                Goods                                  Goods
+                                                                                                                                         IN040101002              Sugar                       Producers and distributors of sugar and
+                                                                                                                                                                                              allied products
+                                                                                                                                         IN040101003              Tea & Coffee                Producers and distributors of tea and
+                                                                                                                                                                                              coffee
+                                                                                                                                         IN040101004              Other Agricultural          Producers and distributors of agricultural
+                                                                                                                                                                  Products                    products not classified elsewhere
+                                                                                              IN040102        Beverages                  IN040102001              Breweries &                 Manufacturers of alcoholic beverages.
+                                                                                                                                                                  Distilleries                Includes distillers
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                          9
+              MES_Code              Macro            Sect_Code             Sector           Ind_Code              Industry            Basic_Ind_Code             Basic Industry                              Definition
+                                  Economic
+                                    Sector
+                                                                                                                                      IN040102002             Other Beverages            Manufacturers of non-alcoholic beverages
+                                                                                           IN040103         Cigarettes &              IN040103001             Cigarettes &               Manufacturers and distributors of
+                                                                                                            Tobacco Products                                  Tobacco Products           cigarettes and other tobacco products
+                                                                                           IN040104         Food Products             IN040104001             Animal Feed                Manufacturers and distributors of animal
+                                                                                                                                                                                         feed
+                                                                                                                                      IN040104002             Dairy Products             Producers and distributors of dairy
+                                                                                                                                                                                         products
+                                                                                                                                      IN040104003             Other Food                 Producers and distributors of other food
+                                                                                                                                                              Products                   products not classified elsewhere
+                                                                                                                                      IN040104004             Packaged Foods             Producers & distributors of packaged
+                                                                                                                                                                                         foods including biscuits, chocolates, chips
+                                                                                                                                                                                         etc.
+                                                                                                                                      IN040104005             Seafood                    Culture and processors of fish, shrimp and
+                                                                                                                                                                                         other sea/ freshwater food
+                                                                                                                                      IN040104006             Meat Products              Processors of meat and/ or breeders and
+                                                                                                                                                              including Poultry          processors of chicken and eggs
+                                                                                           IN040105         Personal Products         IN040105001             Personal Care              Manufacturers and distributors of
+                                                                                                                                                                                         personal products such as toothpaste,
+                                                                                                                                                                                         shampoo, perfume, cosmetics etc.
+                                                                                           IN040106         Household                 IN040106001             Household                  Manufacturers and distributors of
+                                                                                                            Products                                          Products                   household products such as aluminium
+                                                                                                                                                                                         foils, detergents, matchstick, paper
+                                                                                                                                                                                         tissues, soaps etc., manufacturers and
+                                                                                                                                                                                         distributors of batteries used in home
+                                                                                                                                                                                         appliances. Excludes automobiles
+                                                                                                                                                                                         batteries classified under 'Consumer
+                                                                                                                                                                                         Discretionary', manufacturers and
+                                                                                                                                                                                         distributors of photographic products
+                                                                                                                                      IN040106004             Stationary                 Manufacturers and distributors of
+                                                                                                                                                                                         stationary such as pen, pencil, notebooks
+                                                                                                                                                                                         etc.
+                                                                                           IN040107         Diversified FMCG          IN040107001             Diversified FMCG           Companies engaged into multiple FMCG
+                                                                                                                                                                                         products, where no single business
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                   10
+              MES_Code               Macro            Sect_Code             Sector           Ind_Code              Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                   Economic
+                                     Sector
+                                                                                                                                                                                           segment contributes more than 50% of
+                                                                                                                                                                                           companies' total revenue and two or
+                                                                                                                                                                                           more segments each contributes at least
+                                                                                                                                                                                           20% of total revenue
+              IN05              Financial            IN0501           Financial             IN050101         Finance                   IN050101001              Financial                  Financial Institutions as defined under
+                                Services                              Services                                                                                  Institution                Section 4(1) of the Companies Act, 1956
+                                                                                                                                       IN050101002              Housing Finance            Companies providing loan for buying
+                                                                                                                                                                Company                    housing and commercial properties
+                                                                                                                                       IN050101003              Investment                 Companies which earn major revenue
+                                                                                                                                                                Company                    from interest, capital appreciation from
+                                                                                                                                                                                           investments made. It does not include
+                                                                                                                                                                                           rental income which is classified under
+                                                                                                                                                                                           'Diversified Commercial Services'
+                                                                                                                                       IN050101004              Non Banking                Non Banking Financial Company (NBFC) as
+                                                                                                                                                                Financial Company          may be specified by the Reserve Bank of
+                                                                                                                                                                (NBFC)                     India (RBI).  It excludes companies
+                                                                                                                                                                                           classified under basic industry
+                                                                                                                                                                                           'Microfinance Institutions'
+                                                                                                                                       IN050101005              Other Financial            Companies providing financial services not
+                                                                                                                                                                Services                   covered elsewhere under 'Financial
+                                                                                                                                                                                           Services'
+                                                                                                                                       IN050101006              Holding Company            Holding companies with holding of 51% or
+                                                                                                                                                                                           more in other company
+                                                                                                                                       IN050101007              Microfinance               Microfinance companies as may be
+                                                                                                                                                                Institutions               specified by the Reserve Bank of India
+                                                                                                                                                                                           (RBI).
+                                                                                                                                       IN050101008              Securitisation             Trusts that issue pass-through certificates,
+                                                                                                                                                                                           which include asset-backed securities,
+                                                                                                                                                                                           mortgage-backed securities, corporate
+                                                                                                                                                                                           assets-backed securities, besides other
+                                                                                                                                                                                           securitisation transactions
+
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                      11
+              MES_Code               Macro            Sect_Code             Sector           Ind_Code               Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                   Economic
+                                     Sector
+                                                                                             IN050102        Banks                      IN050102001              Public Sector Bank         Banks sponsored by Central or State
+                                                                                                                                                                                            government in India categorized as public
+                                                                                                                                                                                            sector bank by Reserve Bank of India (RBI)
+                                                                                                                                        IN050102002              Private Sector Bank        Banks categorized as private sector banks
+                                                                                                                                                                                            by Reserve Bank of India (RBI)
+                                                                                                                                        IN050102003              Other Bank                 Other banks not classified under Public
+                                                                                                                                                                                            Sector Bank and Private Sector Bank
+                                                                                                                                                                                            above. Includes foreign banks, payment
+                                                                                                                                                                                            banks, small banks etc.
+                                                                                             IN050103        Capital Markets            IN050103001              Asset Management           Companies engaged in mutual fund
+                                                                                                                                                                 Company                    activities i.e. companies operating mutual
+                                                                                                                                                                                            funds, open-end mutual funds, closed-end
+                                                                                                                                                                                            mutual funds etc.
+                                                                                                                                        IN050103002              Depositories,              Companies providing depository services.
+                                                                                                                                                                 Clearing Houses            Includes clearing houses/ clearing
+                                                                                                                                                                 and Other                  corporations, registrar/ share transfer
+                                                                                                                                                                 Intermediaries             agents, custodians etc. which are not
+                                                                                                                                                                                            covered elsewhere under 'Capital
+                                                                                                                                                                                            Markets'
+                                                                                                                                        IN050103003              Financial Products         Companies engaged into distribution of
+                                                                                                                                                                 Distributor                financial products
+                                                                                                                                        IN050103004              Ratings                    Companies providing ratings service
+                                                                                                                                        IN050103005              Exchange and Data          Companies providing platform for trading
+                                                                                                                                                                 Platform                   of equity, commodity, currency, fixed
+                                                                                                                                                                                            income securities, power etc. are
+                                                                                                                                                                                            classified under 'Exchange Platform'.
+                                                                                                                                                                                            Companies providing data vending/ data
+                                                                                                                                                                                            dissemination are classified under 'Data
+                                                                                                                                                                                            Platform'
+                                                                                                                                        IN050103006              Stockbroking &             Companies engaged in providing
+                                                                                                                                                                 Allied                     brokerage services and other allied
+                                                                                                                                                                                            activities such as investment advisory
+                                                                                                                                                                                            services etc.
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                       12
+              MES_Code              Macro            Sect_Code             Sector           Ind_Code               Industry            Basic_Ind_Code             Basic Industry                              Definition
+                                  Economic
+                                    Sector
+                                                                                                                                       IN050103007             Other Capital              Other Capital Market related Services not
+                                                                                                                                                               Market related             classified elsewhere above
+                                                                                                                                                               Services
+                                                                                            IN050104        Insurance                  IN050104001             General Insurance          Companies providing general insurance
+                                                                                                                                       IN050104002             Life Insurance             Companies providing life insurance
+                                                                                                                                       IN050104003             Other Insurance            Insurance companies offering multiple line
+                                                                                                                                                               Companies                  of insurance such as life insurance,
+                                                                                                                                                                                          general insurance, medical insurance, etc.
+                                                                                                                                       IN050104004             Insurance                  Companies engaged into distribution of
+                                                                                                                                                               Distributors               insurance products
+                                                                                            IN050105        Financial                  IN050105001             Financial                  Fintechs providing services like banking,
+                                                                                                            Technology                                         Technology                 payment processing, brokerage,
+                                                                                                            (Fintech)                                          (Fintech)                  aggregation and distribution of financial
+                                                                                                                                                                                          products and services
+              IN06             Healthcare            IN0601           Healthcare            IN060101        Pharmaceuticals            IN060101001             Pharmaceuticals            Manufacturers and distributors of
+                                                                                                            & Biotechnology                                                               pharmaceuticals and companies engaged
+                                                                                                                                                                                          in research & development of
+                                                                                                                                                                                          pharmaceuticals
+                                                                                                                                       IN060101002             Biotechnology              Companies engaged in the development,
+                                                                                                                                                                                          manufacturing or marketing and
+                                                                                                                                                                                          distribution of products based on
+                                                                                                                                                                                          biotechnology
+                                                                                            IN060102        Healthcare                 IN060102001             Medical Equipment          Manufacturers and distributors of medical
+                                                                                                            Equipment &                                        & Supplies                 equipments such as blood pressure
+                                                                                                            Supplies                                                                      monitoring machine, X-Ray machines, MRI
+                                                                                                                                                                                          scanners, and supplies such as injection
+                                                                                                                                                                                          needles, syringe, gloves etc.
+                                                                                            IN060103        Healthcare                 IN060103001             Hospital                   Owners and operators of health care
+                                                                                                            Services                                                                      facilities. It includes hospitals, nursing
+                                                                                                                                                                                          homes and veterinary hospitals.  Includes
+                                                                                                                                                                                          investment trusts where underlying is
+                                                                                                                                                                                          'Hospitals'
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                     13
+              MES_Code               Macro           Sect_Code              Sector           Ind_Code              Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                  Economic
+                                     Sector
+                                                                                                                                       IN060103002              Healthcare Service         Owners and operators of diagnostic
+                                                                                                                                                                Provider                   services such as pathological laboratories,
+                                                                                                                                                                                           X-Ray and MRI scan centres, etc.
+                                                                                                                                       IN060103003              Healthcare                 Companies providing healthcare research
+                                                                                                                                                                Research, Analytics        and analytics related services
+                                                                                                                                                                & Technology
+              IN07             Industrials           IN0701           Construction          IN070101         Construction              IN070101001              Civil Construction         Companies engaged in designing,
+                                                                                                                                                                                           construction and maintenance of roads,
+                                                                                                                                                                                           bridges, canals, dams etc. It also include
+                                                                                                                                                                                           companies engaged into Engineering,
+                                                                                                                                                                                           procurement and construction (EPC)
+                                                                                                                                                                                           projects.  It excludes companies engaged
+                                                                                                                                                                                           in construction of residential and
+                                                                                                                                                                                           commercial buildings which are classified
+                                                                                                                                                                                           as 'Realty' under 'Consumer
+                                                                                                                                                                                           Discretionary'.   Includes investment trusts
+                                                                                                                                                                                           where underlying is 'Civil Construction'
+                                                     IN0702           Capital Goods         IN070201         Aerospace &               IN070201001              Aerospace &                Manufacturers of civil and military
+                                                                                                             Defense                                            Defense                    aerospace and equipments, defense
+                                                                                                                                                                                           equipments, defense electronics and
+                                                                                                                                                                                           products thereof
+                                                                                            IN070202         Agricultural,             IN070202001              Tractors                   Manufacturers of tractors and other farm
+                                                                                                             Commercial &                                                                  vehicles
+                                                                                                             Construction
+                                                                                                             Vehicles
+                                                                                                                                       IN070202002              Commercial                 Manufacturers of commercial vehicles as
+                                                                                                                                                                Vehicles                   trucks, dumpers etc.
+                                                                                                                                       IN070202003              Construction               Manufacturers of construction vehicles
+                                                                                                                                                                Vehicles                   like cranes, bulldozers etc.
+                                                                                                                                       IN070202004              Dealers–                   Trading and distribution of either of
+                                                                                                                                                                Commercial                 commercial vehicles, tractors,
+                                                                                                                                                                Vehicles, Tractors,        construction vehicles and ancillary
+                                                                                                                                                                                           equipment
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                      14
+              MES_Code               Macro            Sect_Code             Sector           Ind_Code              Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                   Economic
+                                     Sector
+                                                                                                                                                                Construction
+                                                                                                                                                                Vehicles
+                                                                                            IN070203         Electrical                IN070203001              Heavy Electrical           Manufacturers and distributors of power
+                                                                                                             Equipment                                          Equipment                  generating equipment and other heavy
+                                                                                                                                                                                           electrical equipment such as power
+                                                                                                                                                                                           turbines, transmission towers, heavy
+                                                                                                                                                                                           electrical machinery
+                                                                                                                                       IN070203002              Other Electrical           Manufactures and distributors of
+                                                                                                                                                                Equipment                  electrical components or equipment not
+                                                                                                                                                                                           classified under Heavy Electrical
+                                                                                                                                                                                           Equipment
+                                                                                            IN070204         Industrial                IN070204005              Railway Wagons             Manufacturers of railway wagons and
+                                                                                                             Manufacturing                                                                 EMU coaches
+                                                                                                                                       IN070204006              Ship Building &            Companies engaged in ship building and
+                                                                                                                                                                Allied Services            providing allied services
+                                                                                                                                       IN070204008              Industrial Products        Manufacturers & distributor of industrial
+                                                                                                                                                                                           electronics like CC TV surveillance system,
+                                                                                                                                                                                           access control system, fire alarm system,
+                                                                                                                                                                                           multi-apartment video door phones, video
+                                                                                                                                                                                           door phones, intruder alarm system,
+                                                                                                                                                                                           fingerprint locks, and remote managed
+                                                                                                                                                                                           services etc. It includes manufacturers &
+                                                                                                                                                                                           distributor of industrial equipment,
+                                                                                                                                                                                           elevators, escalators etc.  It also includes
+                                                                                                                                                                                           manufacturers & distributors of
+                                                                                                                                                                                           engineering and construction related
+                                                                                                                                                                                           products, industrial equipments,
+                                                                                                                                                                                           machinery & other industrial products
+                                                                                            IN070205         Industrial                IN070205003              Cables - Electricals       Manufacturers and distributors of
+                                                                                                             Products                                                                      electrical cables/ wires. Excludes telecom
+                                                                                                                                                                                           cables which are classified as 'Telecom -
+                                                                                                                                                                                           Equipment & Accessories' under
+                                                                                                                                                                                           'Telecommunication'
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                      15
+               MES_Code              Macro            Sect_Code              Sector           Ind_Code               Industry             Basic_Ind_Code             Basic Industry                               Definition
+                                   Economic
+                                     Sector
+                                                                                                                                         IN070205004              Castings & Forgings         Manufacturers and distributors of castings
+                                                                                                                                                                                              and forgings. Excludes companies
+                                                                                                                                                                                              generating majority revenue from
+                                                                                                                                                                                              automobile segment and they are
+                                                                                                                                                                                              classified as 'Auto Components &
+                                                                                                                                                                                              Equipments' classified under 'Consumer
+                                                                                                                                                                                              Discretionary'
+                                                                                                                                         IN070205008              Packaging                   Manufacturers and distributors of
+                                                                                                                                                                                              packaging materials such as cardboard,
+                                                                                                                                                                                              bags, boxes, cans, drums, bottles and jars
+                                                                                                                                                                                              and glass
+                                                                                                                                         IN070205009              Plastic Products -          Manufacturers and distributors of
+                                                                                                                                                                  Industrial                  industrial plastic products such as plastic
+                                                                                                                                                                                              pipes etc.
+                                                                                                                                         IN070205011              Rubber                      Manufacturers and distributors of rubber
+                                                                                                                                                                                              and rubber products. Excludes companies
+                                                                                                                                                                                              classified as 'Tyres & Rubber Products'
+                                                                                                                                                                                              under 'Consumer Discretionary'
+                                                                                                                                         IN070205012              Other Industrial            Manufacturers and distributors of other
+                                                                                                                                                                  Products                    industrial products not classified
+                                                                                                                                                                                              elsewhere
+                                                                                                                                         IN070205013              Glass - Industrial          Manufacturers and distributors of
+                                                                                                                                                                                              industrial glasses. It excludes consumer
+                                                                                                                                                                                              glass classified under 'Consumer
+                                                                                                                                                                                              Discretionary'
+                                                                                                                                         IN070205014              Aluminium, Copper           Manufacturers and distributors of
+                                                                                                                                                                  & Zinc Products             aluminium, copper and zinc products
+                                                                                                                                         IN070205015              Iron & Steel                Manufacturers and distributors of iron
+                                                                                                                                                                  Products                    and steel products
+                                                                                                                                         IN070205016              Abrasives &                 Manufactures and distributors of
+                                                                                                                                                                  Bearings                    abrasives and bearings. Excludes bearings
+                                                                                                                                                                                              used for automobiles which are classified
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                         16
+              MES_Code              Macro            Sect_Code            Sector           Ind_Code              Industry            Basic_Ind_Code             Basic Industry                              Definition
+                                  Economic
+                                    Sector
+                                                                                                                                                                                        as 'Auto Components & Equipments'
+                                                                                                                                                                                        under Consumer Discretionary
+                                                                                                                                     IN070205017             Compressors,               Manufacturers and distributors of
+                                                                                                                                                             Pumps & Diesel             compressors, diesel engines. Excludes
+                                                                                                                                                             Engines                    engines used for automobiles which are
+                                                                                                                                                                                        classified as 'Auto Components &
+                                                                                                                                                                                        Equipments' under Consumer
+                                                                                                                                                                                        Discretionary
+                                                                                                                                     IN070205018             Electrodes &               Manufacturers and distributors of
+                                                                                                                                                             Refractories               electrodes and refractories
+              IN08             Information          IN0801           Information           IN080101        IT - Software             IN080101001             Computers -                Companies engaged in software
+                               Technology                            Technology                                                                              Software &                 development, IT consulting and data
+                                                                                                                                                             Consulting                 analytics
+                                                                                                                                     IN080101002             Software Products          Companies engaged in development of
+                                                                                                                                                                                        software products that can be commonly
+                                                                                                                                                                                        used by individuals and corporates
+                                                                                           IN080102        IT - Services             IN080102001             IT Enabled Services        Companies engaged in providing services
+                                                                                                                                                                                        for business automation through provision
+                                                                                                                                                                                        of IT infrastructure.
+                                                                                           IN080103        IT - Hardware             IN080103001             Computers                  Manufactures and distributors of
+                                                                                                                                                             Hardware &                 computer hardware and equipments such
+                                                                                                                                                             Equipments                 as personal computers, laptops, servers,
+                                                                                                                                                                                        motherboards, networking equipments,
+                                                                                                                                                                                        printers, photo copiers etc.
+              IN09             Services             IN0901           Services              IN090101        Engineering               IN090101001             Dredging                   Companies providing dredging and related
+                                                                                                           Services                                                                     services
+                                                                                           IN090102        Transport Services        IN090102001             Airline                    Owners and operators of commercial
+                                                                                                                                                                                        airlines
+                                                                                                                                     IN090102002             Logistics Solution         Companies providing logistic services,
+                                                                                                                                                             Provider                   courier, movers & packers etc.
+                                                                                                                                     IN090102003             Railways                   Companies providing passenger or cargo
+                                                                                                                                                                                        transportation through railways
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                  17
+              MES_Code               Macro            Sect_Code             Sector           Ind_Code               Industry             Basic_Ind_Code             Basic Industry                               Definition
+                                   Economic
+                                     Sector
+                                                                                                                                        IN090102004              Road Transport             Companies providing passenger or cargo
+                                                                                                                                                                                            transportation through roads
+                                                                                                                                        IN090102005              Shipping                   Companies providing passenger or cargo
+                                                                                                                                                                                            transportation through marine (shipping)
+                                                                                                                                        IN090102006              Transport Related          Other transport related service not
+                                                                                                                                                                 Services                   covered elsewhere
+                                                                                             IN090103        Transport                  IN090103001              Airport & Airport          Owners and operators of airports and
+                                                                                                             Infrastructure                                      services                   companies providing airport related
+                                                                                                                                                                                            services
+                                                                                                                                        IN090103002              Port & Port                Owners and operators of marine ports
+                                                                                                                                                                 services                   and related services like marine
+                                                                                                                                                                                            engineering services
+                                                                                                                                        IN090103004              Road Assets–Toll,          Operators of bridge, highway, toll bridges
+                                                                                                                                                                 Annuity, Hybrid-           etc. Does not include companies engaged
+                                                                                                                                                                 Annuity                    into construction of road, bridges and
+                                                                                                                                                                                            highways which are classified as 'Civil
+                                                                                                                                                                                            Construction' under 'Manufacturing'
+                                                                                             IN090104        Commercial                 IN090104001              Trading &                  Companies engaged in trading and
+                                                                                                             Services &                                          Distributors               distribution of goods not covered
+                                                                                                             Supplies                                                                       elsewhere
+                                                                                                                                        IN090104002              Consulting Services        Companies engaged in providing
+                                                                                                                                                                                            consulting services
+                                                                                                                                        IN090104003              Data Processing            Companies engaged in providing
+                                                                                                                                                                 Services                   commercial electronic data processing
+                                                                                                                                                                                            services
+                                                                                                                                        IN090104004              Diversified                Companies providing commercial and
+                                                                                                                                                                 Commercial                 consumer services not classified
+                                                                                                                                                                 Services                   elsewhere. Includes, employment and
+                                                                                                                                                                                            related services, environmental services
+                                                                                                                                                                                            and pollution control services, other
+                                                                                                                                                                                            security services, renting and leasing
+                                                                                                                                                                                            services, trade and commission agent
+                                                                                                                                                                                            services etc.
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                       18
+              MES_Code              Macro            Sect_Code             Sector            Ind_Code              Industry            Basic_Ind_Code             Basic Industry                               Definition
+                                  Economic
+                                    Sector
+                                                                                                                                       IN090104005             Business Process           Companies engaged in providing Business
+                                                                                                                                                               Outsourcing (BPO)/         Process Outsourcing (BPO)/ Knowledge
+                                                                                                                                                               Knowledge Process          Process Outsourcing (KPO) services
+                                                                                                                                                               Outsourcing (KPO)
+                                                                                            IN090105        Public Services            IN090105001             Urban Local Bodies         Local bodies that administer or govern a
+                                                                                                                                                                                          city or a town
+                                                                                                                                       IN090105002             Development                Development authority of a city/ region
+                                                                                                                                                               Authority
+              IN10             Telecommunic          IN1001           Telecommunic          IN100101        Telecom - Services         IN100101001             Telecom - Cellular         Companies providing fixed line and
+                               ation                                  ation                                                                                    & Fixed line               cellular telecom services
+                                                                                                                                                               services
+                                                                                                                                       IN100101002             Telecom -                  Companies engaged into provision of
+                                                                                                                                                               Infrastructure             telecom instruments and telecom related
+                                                                                                                                                                                          infrastructure services.
+                                                                                                                                       IN100101003             Other Telecom              Companies engaged into provision of
+                                                                                                                                                               Services                   broad band internet service and other
+                                                                                                                                                                                          telecom related services not covered
+                                                                                                                                                                                          elsewhere
+                                                                                            IN100102        Telecom -                  IN100102001             Telecom -                  Manufacturers and distributors of telecom
+                                                                                                            Equipment &                                        Equipment &                equipments, cables and other accessories.
+                                                                                                            Accessories                                        Accessories                Includes investment trusts where
+                                                                                                                                                                                          underlying is telecom equipment such as
+                                                                                                                                                                                          telephone instruments
+              IN11             Utilities             IN1101           Power                 IN110101        Power                      IN110101004             Power Generation           Companies engaged in the production of
+                                                                                                                                                                                          renewable and non       -renewable power.
+                                                                                                                                                                                          Includes investment       trusts where
+                                                                                                                                                                                          underlying is power generation
+                                                                                                                                       IN110101005             Integrated Power           Companies / investment trusts with its
+                                                                                                                                                               Utilities                  presence across multiple segments such
+                                                                                                                                                                                          as power generation, transmission and
+                                                                                                                                                                                          distribution
+                                                                                                                                       IN110101002             Power Trading              Companies engaged into trading of
+                                                                                                                                                                                          electricity
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                     19
+              MES_Code              Macro            Sect_Code             Sector           Ind_Code              Industry             Basic_Ind_Code             Basic Industry                              Definition
+                                  Economic
+                                    Sector
+                                                                                                                                      IN110101003              Power -                    Companies engaged into transmission of
+                                                                                                                                                               Transmission               electricity. Includes investment trusts
+                                                                                                                                                                                          where underlying is power transmission
+                                                                                                                                      IN110101006              Power Distribution         Companies engaged in the distribution
+                                                                                                                                                                                          of power. Includes investment trusts
+                                                                                                                                                                                          where underlying is power distribution
+                                                     IN1102           Utilities             IN110201        Other Utilities           IN110201001              Water Supply &             Companies engaged into water supply and
+                                                                                                                                                               Management                 management
+                                                                                                                                      IN110201002              Waste                      Companies engaged into waste
+                                                                                                                                                               Management                 management
+                                                                                                                                      IN110201003              Emergency                  Companies engaged into providing
+                                                                                                                                                               Services                   emergency services like fire brigade, flood
+                                                                                                                                                                                          management etc.
+                                                                                                                                      IN110201004              Multi Utilities            Companies providing multiple lines of
+                                                                                                                                                                                          utilities
+                                                                                                                                      IN110201005              Other Utilities            Companies providing utilities not covered
+                                                                                                                                                                                          elsewhere
+              IN12             Diversified           IN1201           Diversified           IN120101        Diversified               IN120101001              Diversified                Companies engaged into multiple business
+                                                                                                                                                                                          segment, where no single business
+                                                                                                                                                                                          segment contributes more than 50% of
+                                                                                                                                                                                          companies' total revenue and two or
+                                                                                                                                                                                          more segments each contributes at least
+                                                                                                                                                                                          20% of total revenue
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                                                    20
+          Disclaimer:
+          Upon accessing this document, you unequivocally agree and acknowledge that the contents thereof are strictly under the exclusive ownership of NSE
+          Indices Limited.  You confirm and acknowledge that the attached document regarding the industrial classification has been prepared by NSE Indices
+          Limited through the expenditure of considerable work, time and money and are the exclusive property of NSE Indices Limited. Further, NSE Indices
+          Limited has and retains all proprietary rights therein (including, but not limited to all intellectual property rights therein) and you shall be entitled to
+          use the same only for the purpose as agreed and permitted by NSE Indices Limited. You agree and undertake to obtain prior consent of NSE Indices
+          Limited for using this document for any commercial purposes. Any unauthorized dissemination/use of this document/disclosure of the contents thereof
+          is not be permitted and in case of any such unauthorized use/disclosure, NSE Indices Limited shall be entitled to take appropriate action/proceedings
+          against you including for claiming damages from you.
+
+
+            Contact Us for related queries and subscription:
+
+            NSE Indices Limited
+            Exchange Plaza,
+            Bandra Kurla Complex,
+            Bandra (East),
+            Mumbai- 400 051 (India)
+            Email: indices@nse.co.in
+            Tel: +91 22 26598386
+
+
+
+
+
+
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                                21
+          About NSE Indices Limited
+
+          NSE Indices Limited (formerly known as India Index Services & Products Ltd. - IISL), a subsidiary of NSE, provides a variety of indices and index related
+          services for the capital markets. The company focuses on the index as a core product. The company owns and manages a portfolio of indices under the
+          NIFTY brand of NSE, including the flagship index, the NIFTY 50. NIFTY equity indices comprise of broad-based benchmark indices, sectoral indices,
+          strategy indices, thematic indices and customised indices. NSE Indices Limited also maintains fixed income indices based on Government of India securities,
+          corporate bonds, money market instruments and hybrid indices. Many investment products based on NIFTY indices have been developed within India and
+          abroad. These include index based derivatives traded on NSE and NSE International Exchange IFSC Limited (NSE IX) and a number of index funds and
+          exchange traded funds. The flagship 'NIFTY 50' index is widely tracked and traded as the benchmark for Indian Capital Markets.
+          For more information, please visit: www.niftyindices.com
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ NSE Indices Industry Classification Structure, July 2023                                                                                                                                          22

@@ -1,0 +1,12 @@
+.chart {
+  --technical: #4f60bc;
+  --sentiment: #aa600e;
+  --momentum: #007c72;
+  --fundamental: #a33c78;
+}
+:global([data-theme="dark"]) .chart {
+  --technical: #a8b5ff;
+  --sentiment: #f1bb69;
+  --momentum: #61d6bd;
+  --fundamental: #f397c3;
+}

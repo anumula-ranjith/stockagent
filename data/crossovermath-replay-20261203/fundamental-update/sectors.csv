@@ -1,0 +1,502 @@
+ticker,isin,industry,sector
+360ONE,INE466L01038,Capital Markets,Financial Services
+AADHARHFC,INE883F01010,Finance,Financial Services
+AARTIIND,INE769A01020,Chemicals & Petrochemicals,Chemicals
+AAVAS,INE216P01012,Finance,Financial Services
+ABB,INE117A01022,Electrical Equipment,Capital Goods
+ABBOTINDIA,INE358A01014,Pharmaceuticals & Biotechnology,Healthcare
+ABCAPITAL,INE674K01013,Finance,Financial Services
+ABDL,INE552Z01027,Beverages,Fast Moving Consumer Goods
+ABREL,INE055A01016,Realty,Realty
+ABSLAMC,INE404A01024,Capital Markets,Financial Services
+ACC,INE012A01025,Cement & Cement Products,Construction Materials
+ACE,INE731H01025,"Agricultural, Commercial & Construction Vehicles",Capital Goods
+ACMESOLAR,INE622W01025,Power,Power
+ACUTAAS,INE00FF01025,Pharmaceuticals & Biotechnology,Healthcare
+ADANIENSOL,INE931S01010,Power,Power
+ADANIENT,INE423A01024,Metals & Minerals Trading,Metals & Mining
+ADANIGREEN,INE364U01010,Power,Power
+ADANIPORTS,INE742F01042,Transport Infrastructure,Services
+ADANIPOWER,INE814H01029,Power,Power
+AEGISLOG,INE208C01025,Gas,Oil Gas & Consumable Fuels
+AEGISVOPAK,INE0INX01018,Oil,Oil Gas & Consumable Fuels
+AETHER,INE0BWX01014,Chemicals & Petrochemicals,Chemicals
+AFCONS,INE101I01011,Construction,Construction
+AFFLE,INE00WC01027,IT - Services,Information Technology
+AIAENG,INE212H01026,Industrial Products,Capital Goods
+AIIL,INE206F01022,Finance,Financial Services
+AJANTPHARM,INE031B01049,Pharmaceuticals & Biotechnology,Healthcare
+ALKEM,INE540L01014,Pharmaceuticals & Biotechnology,Healthcare
+AMBER,INE371P01015,Consumer Durables,Consumer Durables
+AMBUJACEM,INE079A01024,Cement & Cement Products,Construction Materials
+ANANDRATHI,INE463V01026,Capital Markets,Financial Services
+ANANTRAJ,INE242C01024,Realty,Realty
+ANGELONE,INE732I01021,Capital Markets,Financial Services
+ANTHEM,INE0CZ201020,Pharmaceuticals & Biotechnology,Healthcare
+ANURAS,INE930P01018,Chemicals & Petrochemicals,Chemicals
+APARINDS,INE372A01015,Electrical Equipment,Capital Goods
+APLAPOLLO,INE702C01027,Industrial Products,Capital Goods
+APOLLOHOSP,INE437A01024,Healthcare Services,Healthcare
+APOLLOTYRE,INE438A01022,Auto Components,Automobile and Auto Components
+APTUS,INE852O01025,Finance,Financial Services
+ARE&M,INE885A01032,Auto Components,Automobile and Auto Components
+ASAHIINDIA,INE439A01020,Auto Components,Automobile and Auto Components
+ASHOKLEY,INE208A01029,"Agricultural, Commercial & Construction Vehicles",Capital Goods
+ASIANPAINT,INE021A01026,Consumer Durables,Consumer Durables
+ASTERDM,INE914M01019,Healthcare Services,Healthcare
+ASTRAL,INE006I01046,Industrial Products,Capital Goods
+ATGL,INE399L01023,Gas,Oil Gas & Consumable Fuels
+ATHERENERG,INE0LEZ01016,Automobiles,Automobile and Auto Components
+ATUL,INE100A01010,Chemicals & Petrochemicals,Chemicals
+AUBANK,INE949L01017,Banks,Financial Services
+AUROPHARMA,INE406A01037,Pharmaceuticals & Biotechnology,Healthcare
+AVANTIFEED,INE871C01038,Food Products,Fast Moving Consumer Goods
+AWL,INE699H01024,Agricultural Food & other Products,Fast Moving Consumer Goods
+AXISBANK,INE238A01034,Banks,Financial Services
+AZAD,INE02IJ01035,Electrical Equipment,Capital Goods
+BAGMANE,INE2OVN25015,Real Estate Investment Trusts,Realty
+BAJAJ-AUTO,INE917I01010,Automobiles,Automobile and Auto Components
+BAJAJFINSV,INE918I01026,Finance,Financial Services
+BAJAJHFL,INE377Y01014,Finance,Financial Services
+BAJAJHLDNG,INE118A01012,Finance,Financial Services
+BAJFINANCE,INE296A01032,Finance,Financial Services
+BALKRISIND,INE787D01026,Auto Components,Automobile and Auto Components
+BALRAMCHIN,INE119A01028,Agricultural Food & other Products,Fast Moving Consumer Goods
+BANDHANBNK,INE545U01014,Banks,Financial Services
+BANKBARODA,INE028A01039,Banks,Financial Services
+BANKINDIA,INE084A01016,Banks,Financial Services
+BATAINDIA,INE176A01028,Consumer Durables,Consumer Durables
+BBOX,INE676A01027,IT - Services,Information Technology
+BDL,INE171Z01026,Aerospace & Defense,Capital Goods
+BEL,INE263A01024,Aerospace & Defense,Capital Goods
+BELRISE,INE894V01022,Auto Components,Automobile and Auto Components
+BEML,INE258A01024,"Agricultural, Commercial & Construction Vehicles",Capital Goods
+BERGEPAINT,INE463A01038,Consumer Durables,Consumer Durables
+BHARATCOAL,INE05XR01022,Consumable Fuels,Oil Gas & Consumable Fuels
+BHARATFORG,INE465A01025,Auto Components,Automobile and Auto Components
+BHARTIARTL,INE397D01024,Telecom - Services,Telecommunication
+BHARTIHEXA,INE343G01021,Telecom - Services,Telecommunication
+BHEL,INE257A01026,Electrical Equipment,Capital Goods
+BIOCON,INE376G01013,Pharmaceuticals & Biotechnology,Healthcare
+BIRET,INE0FDU25010,Real Estate Investment Trusts,Realty
+BLS,INE153T01027,Leisure Services,Consumer Services
+BLUESTARCO,INE472A01039,Consumer Durables,Consumer Durables
+BOSCHLTD,INE323A01026,Auto Components,Automobile and Auto Components
+BPCL,INE029A01011,Petroleum Products,Oil Gas & Consumable Fuels
+BRIGADE,INE791I01019,Realty,Realty
+BRITANNIA,INE216A01030,Food Products,Fast Moving Consumer Goods
+BSE,INE118H01025,Capital Markets,Financial Services
+BSOFT,INE836A01035,IT - Software,Information Technology
+CAMS,INE596I01020,Capital Markets,Financial Services
+CANBK,INE476A01022,Banks,Financial Services
+CANFINHOME,INE477A01020,Finance,Financial Services
+CANHLIFE,INE01TY01017,Insurance,Financial Services
+CAPLIPOINT,INE475E01026,Pharmaceuticals & Biotechnology,Healthcare
+CARBORUNIV,INE120A01034,Industrial Products,Capital Goods
+CARTRADE,INE290S01011,Retailing,Consumer Services
+CASTROLIND,INE172A01027,Petroleum Products,Oil Gas & Consumable Fuels
+CCL,INE421D01022,Agricultural Food & other Products,Fast Moving Consumer Goods
+CDSL,INE736A01011,Capital Markets,Financial Services
+CEATLTD,INE482A01020,Auto Components,Automobile and Auto Components
+CEMPRO,INE686A01026,Construction,Construction
+CENTRALBK,INE483A01010,Banks,Financial Services
+CESC,INE486A01021,Power,Power
+CGCL,INE180C01042,Finance,Financial Services
+CGPOWER,INE067A01029,Electrical Equipment,Capital Goods
+CHAMBLFERT,INE085A01013,Fertilizers & Agrochemicals,Chemicals
+CHENNPETRO,INE178A01016,Petroleum Products,Oil Gas & Consumable Fuels
+CHOICEIN,INE102B01014,Finance,Financial Services
+CHOLAFIN,INE121A01024,Finance,Financial Services
+CHOLAHLDNG,INE149A01033,Finance,Financial Services
+CIEINDIA,INE536H01010,Auto Components,Automobile and Auto Components
+CIPLA,INE059A01026,Pharmaceuticals & Biotechnology,Healthcare
+CLEAN,INE227W01023,Chemicals & Petrochemicals,Chemicals
+CLEANMAX,INE647U01026,Power,Power
+CMPDI,INE05HV01027,Commercial Services & Supplies,Services
+COALINDIA,INE522F01014,Consumable Fuels,Oil Gas & Consumable Fuels
+COCHINSHIP,INE704P01025,Industrial Manufacturing,Capital Goods
+COFORGE,INE591G01025,IT - Software,Information Technology
+COHANCE,INE03QK01018,Pharmaceuticals & Biotechnology,Healthcare
+COLPAL,INE259A01022,Personal Products,Fast Moving Consumer Goods
+CONCOR,INE111A01025,Transport Services,Services
+CONCORDBIO,INE338H01029,Pharmaceuticals & Biotechnology,Healthcare
+COROMANDEL,INE169A01031,Fertilizers & Agrochemicals,Chemicals
+CPPLUS,INE819V01029,Industrial Manufacturing,Capital Goods
+CRAFTSMAN,INE00LO01017,Auto Components,Automobile and Auto Components
+CREDITACC,INE741K01010,Finance,Financial Services
+CRISIL,INE007A01025,Finance,Financial Services
+CROMPTON,INE299U01018,Consumer Durables,Consumer Durables
+CUB,INE491A01021,Banks,Financial Services
+CUMMINSIND,INE298A01020,Industrial Products,Capital Goods
+CUPID,INE509F01029,Personal Products,Fast Moving Consumer Goods
+CYIENT,INE136B01020,IT - Services,Information Technology
+DABUR,INE016A01026,Personal Products,Fast Moving Consumer Goods
+DALBHARAT,INE00R701025,Cement & Cement Products,Construction Materials
+DATAPATTNS,INE0IX101010,Aerospace & Defense,Capital Goods
+DEEPAKFERT,INE501A01019,Chemicals & Petrochemicals,Chemicals
+DEEPAKNTR,INE288B01029,Chemicals & Petrochemicals,Chemicals
+DELHIVERY,INE148O01028,Transport Services,Services
+DEVYANI,INE872J01023,Leisure Services,Consumer Services
+DIVISLAB,INE361B01024,Pharmaceuticals & Biotechnology,Healthcare
+DIXON,INE935N01020,Consumer Durables,Consumer Durables
+DLF,INE271C01023,Realty,Realty
+DMART,INE192R01011,Retailing,Consumer Services
+DOMS,INE321T01012,Household Products,Fast Moving Consumer Goods
+DRREDDY,INE089A01031,Pharmaceuticals & Biotechnology,Healthcare
+ECLERX,INE738I01010,Commercial Services & Supplies,Services
+EICHERMOT,INE066A01021,Automobiles,Automobile and Auto Components
+EIDPARRY,INE126A01031,Food Products,Fast Moving Consumer Goods
+EIHOTEL,INE230A01023,Leisure Services,Consumer Services
+ELECON,INE205B01031,Electrical Equipment,Capital Goods
+ELGIEQUIP,INE285A01027,Industrial Products,Capital Goods
+EMAMILTD,INE548C01032,Personal Products,Fast Moving Consumer Goods
+EMBASSY,INE041025011,Real Estate Investment Trusts,Realty
+EMCURE,INE168P01015,Pharmaceuticals & Biotechnology,Healthcare
+EMMVEE,INE1C6T01020,Electrical Equipment,Capital Goods
+ENDURANCE,INE913H01037,Auto Components,Automobile and Auto Components
+ENGINERSIN,INE510A01028,Construction,Construction
+ENRIN,INE1NPP01017,Electrical Equipment,Capital Goods
+ESCORTS,INE042A01014,"Agricultural, Commercial & Construction Vehicles",Capital Goods
+ETERNAL,INE758T01015,Retailing,Consumer Services
+EXIDEIND,INE302A01020,Auto Components,Automobile and Auto Components
+FACT,INE188A01015,Fertilizers & Agrochemicals,Chemicals
+FEDERALBNK,INE171A01029,Banks,Financial Services
+FINCABLES,INE235A01022,Industrial Products,Capital Goods
+FIRSTCRY,INE02RE01045,Retailing,Consumer Services
+FIVESTAR,INE128S01021,Finance,Financial Services
+FLUOROCHEM,INE09N301011,Chemicals & Petrochemicals,Chemicals
+FORCEMOT,INE451A01017,Automobiles,Automobile and Auto Components
+FORTIS,INE061F01013,Healthcare Services,Healthcare
+FRACTAL,INE212S01015,IT - Software,Information Technology
+FSL,INE684F01012,Commercial Services & Supplies,Services
+GABRIEL,INE524A01029,Auto Components,Automobile and Auto Components
+GAIL,INE129A01019,Gas,Oil Gas & Consumable Fuels
+GALLANTT,INE297H01019,Industrial Products,Capital Goods
+GESHIP,INE017A01032,Transport Services,Services
+GICRE,INE481Y01014,Insurance,Financial Services
+GILLETTE,INE322A01010,Personal Products,Fast Moving Consumer Goods
+GLAND,INE068V01023,Pharmaceuticals & Biotechnology,Healthcare
+GLAXO,INE159A01016,Pharmaceuticals & Biotechnology,Healthcare
+GLENMARK,INE935A01035,Pharmaceuticals & Biotechnology,Healthcare
+GMDCLTD,INE131A01031,Minerals & Mining,Metals & Mining
+GMRAIRPORT,INE776C01039,Transport Infrastructure,Services
+GODFRYPHLP,INE260B01028,Cigarettes & Tobacco Products,Fast Moving Consumer Goods
+GODREJCP,INE102D01028,Personal Products,Fast Moving Consumer Goods
+GODREJIND,INE233A01035,Diversified,Diversified
+GODREJPROP,INE484J01027,Realty,Realty
+GPIL,INE177H01039,Industrial Products,Capital Goods
+GRANULES,INE101D01020,Pharmaceuticals & Biotechnology,Healthcare
+GRAPHITE,INE371A01025,Industrial Products,Capital Goods
+GRASIM,INE047A01021,Cement & Cement Products,Construction Materials
+GRAVITA,INE024L01027,Minerals & Mining,Metals & Mining
+GROWW,INE0HOQ01053,Capital Markets,Financial Services
+GRSE,INE382Z01011,Aerospace & Defense,Capital Goods
+GVT&D,INE200A01026,Electrical Equipment,Capital Goods
+HAL,INE066F01020,Aerospace & Defense,Capital Goods
+HAVELLS,INE176B01034,Consumer Durables,Consumer Durables
+HBLENGINE,INE292B01021,Industrial Products,Capital Goods
+HCLTECH,INE860A01027,IT - Software,Information Technology
+HDBFS,INE756I01012,Finance,Financial Services
+HDFCAMC,INE127D01025,Capital Markets,Financial Services
+HDFCBANK,INE040A01034,Banks,Financial Services
+HDFCLIFE,INE795G01014,Insurance,Financial Services
+HEGAM,INE545A01024,Industrial Products,Capital Goods
+HEROMOTOCO,INE158A01026,Automobiles,Automobile and Auto Components
+HEXT,INE093A01041,IT - Software,Information Technology
+HFCL,INE548A01028,Telecom - Services,Telecommunication
+HINDALCO,INE038A01020,Non - Ferrous Metals,Metals & Mining
+HINDCOPPER,INE531E01026,Non - Ferrous Metals,Metals & Mining
+HINDPETRO,INE094A01015,Petroleum Products,Oil Gas & Consumable Fuels
+HINDUNILVR,INE030A01027,Diversified FMCG,Fast Moving Consumer Goods
+HINDZINC,INE267A01025,Non - Ferrous Metals,Metals & Mining
+HOMEFIRST,INE481N01025,Finance,Financial Services
+HONASA,INE0J5401028,Personal Products,Fast Moving Consumer Goods
+HONAUT,INE671A01010,Industrial Manufacturing,Capital Goods
+HSCL,INE019C01026,Chemicals & Petrochemicals,Chemicals
+HUDCO,INE031A01017,Finance,Financial Services
+HYUNDAI,INE0V6F01027,Automobiles,Automobile and Auto Components
+ICICIAMC,INE346A01027,Capital Markets,Financial Services
+ICICIBANK,INE090A01021,Banks,Financial Services
+ICICIGI,INE765G01017,Insurance,Financial Services
+ICICILIFE,INE726G01019,Insurance,Financial Services
+ICICIPRULI,INE726G01019,Insurance,Financial Services
+IDBI,INE008A01015,Banks,Financial Services
+IDEA,INE669E01016,Telecom - Services,Telecommunication
+IDFCFIRSTB,INE092T01019,Banks,Financial Services
+IEX,INE022Q01020,Capital Markets,Financial Services
+IFCI,INE039A01010,Finance,Financial Services
+IGIL,INE0Q9301021,Commercial Services & Supplies,Services
+IGL,INE203G01027,Gas,Oil Gas & Consumable Fuels
+IIFL,INE530B01024,Finance,Financial Services
+IKS,INE115Q01022,IT - Services,Information Technology
+INDHOTEL,INE053A01029,Leisure Services,Consumer Services
+INDIACEM,INE383A01012,Cement & Cement Products,Construction Materials
+INDIAMART,INE933S01016,Retailing,Consumer Services
+INDIANB,INE562A01011,Banks,Financial Services
+INDIGO,INE646L01027,Transport Services,Services
+INDUSINDBK,INE095A01012,Banks,Financial Services
+INDUSTOWER,INE121J01017,Telecom - Services,Telecommunication
+INFY,INE009A01021,IT - Software,Information Technology
+INOXINDIA,INE616N01034,Industrial Products,Capital Goods
+INOXWIND,INE066P01011,Electrical Equipment,Capital Goods
+INTELLECT,INE306R01017,IT - Software,Information Technology
+IOB,INE565A01014,Banks,Financial Services
+IOC,INE242A01010,Petroleum Products,Oil Gas & Consumable Fuels
+IPCALAB,INE571A01038,Pharmaceuticals & Biotechnology,Healthcare
+IRB,INE821I01022,Construction,Construction
+IRCON,INE962Y01021,Construction,Construction
+IRCTC,INE335Y01020,Leisure Services,Consumer Services
+IREDA,INE202E01016,Finance,Financial Services
+IRFC,INE053F01010,Finance,Financial Services
+ITC,INE154A01025,Diversified FMCG,Fast Moving Consumer Goods
+ITCHOTELS,INE379A01028,Leisure Services,Consumer Services
+ITI,INE248A01017,Telecom - Equipment & Accessories,Telecommunication
+J&KBANK,INE168A01041,Banks,Financial Services
+JAINREC,INE0YD401026,Diversified Metals,Metals & Mining
+JBMA,INE927D01051,Auto Components,Automobile and Auto Components
+JINDALSAW,INE324A01032,Industrial Products,Capital Goods
+JINDALSTEL,INE749A01030,Ferrous Metals,Metals & Mining
+JIOFIN,INE758E01017,Finance,Financial Services
+JKCEMENT,INE823G01014,Cement & Cement Products,Construction Materials
+JKTYRE,INE573A01042,Auto Components,Automobile and Auto Components
+JMFINANCIL,INE780C01023,Finance,Financial Services
+JPPOWER,INE351F01018,Power,Power
+JSL,INE220G01021,Ferrous Metals,Metals & Mining
+JSWCEMENT,INE718I01012,Cement & Cement Products,Construction Materials
+JSWENERGY,INE121E01018,Power,Power
+JSWINFRA,INE880J01026,Transport Infrastructure,Services
+JSWSTEEL,INE019A01038,Ferrous Metals,Metals & Mining
+JUBLFOOD,INE797F01020,Leisure Services,Consumer Services
+JUBLINGREA,INE0BY001018,Chemicals & Petrochemicals,Chemicals
+JWL,INE209L01016,Industrial Manufacturing,Capital Goods
+JYOTICNC,INE980O01024,Industrial Manufacturing,Capital Goods
+KAJARIACER,INE217B01036,Consumer Durables,Consumer Durables
+KALYANKJIL,INE303R01014,Consumer Durables,Consumer Durables
+KARURVYSYA,INE036D01028,Banks,Financial Services
+KAYNES,INE918Z01012,Industrial Manufacturing,Capital Goods
+KEC,INE389H01022,Construction,Construction
+KEI,INE878B01027,Industrial Products,Capital Goods
+KFINTECH,INE138Y01010,Capital Markets,Financial Services
+KIMS,INE967H01025,Healthcare Services,Healthcare
+KIRLOSBROS,INE732A01036,Industrial Products,Capital Goods
+KIRLOSENG,INE146L01010,Industrial Products,Capital Goods
+KOTAKBANK,INE237A01036,Banks,Financial Services
+KPIL,INE220B01022,Construction,Construction
+KPITTECH,INE04I401011,IT - Software,Information Technology
+KPRMILL,INE930H01031,Textiles & Apparels,Textiles
+KSB,INE999A01023,Industrial Products,Capital Goods
+LALPATHLAB,INE600L01024,Healthcare Services,Healthcare
+LAURUSLABS,INE947Q01028,Pharmaceuticals & Biotechnology,Healthcare
+LEMONTREE,INE970X01018,Leisure Services,Consumer Services
+LENSKART,INE956O01016,Retailing,Consumer Services
+LGEINDIA,INE324D01010,Consumer Durables,Consumer Durables
+LICHSGFIN,INE115A01026,Finance,Financial Services
+LICI,INE0J1Y01017,Insurance,Financial Services
+LINDEINDIA,INE473A01011,Chemicals & Petrochemicals,Chemicals
+LLOYDSME,INE281B01032,Minerals & Mining,Metals & Mining
+LODHA,INE670K01029,Realty,Realty
+LT,INE018A01030,Construction,Construction
+LTF,INE498L01015,Finance,Financial Services
+LTFOODS,INE818H01020,Agricultural Food & other Products,Fast Moving Consumer Goods
+LTM,INE214T01019,IT - Software,Information Technology
+LTTS,INE010V01017,IT - Services,Information Technology
+LUPIN,INE326A01037,Pharmaceuticals & Biotechnology,Healthcare
+M&M,INE101A01026,Automobiles,Automobile and Auto Components
+M&MFIN,INE774D01024,Finance,Financial Services
+MAHABANK,INE457A01014,Banks,Financial Services
+MANAPPURAM,INE522D01027,Finance,Financial Services
+MANKIND,INE634S01028,Pharmaceuticals & Biotechnology,Healthcare
+MARICO,INE196A01026,Agricultural Food & other Products,Fast Moving Consumer Goods
+MARUTI,INE585B01010,Automobiles,Automobile and Auto Components
+MAXHEALTH,INE027H01010,Healthcare Services,Healthcare
+MAZDOCK,INE249Z01020,Industrial Manufacturing,Capital Goods
+MCX,INE745G01043,Capital Markets,Financial Services
+MEDANTA,INE474Q01031,Healthcare Services,Healthcare
+MEESHO,INE0VDM01015,Retailing,Consumer Services
+MFSL,INE180A01020,Insurance,Financial Services
+MGL,INE002S01010,Gas,Oil Gas & Consumable Fuels
+MINDACORP,INE842C01021,Auto Components,Automobile and Auto Components
+MMTC,INE123F01029,Commercial Services & Supplies,Services
+MOTHERSON,INE775A01035,Auto Components,Automobile and Auto Components
+MOTILALOFS,INE338I01027,Capital Markets,Financial Services
+MPHASIS,INE356A01018,IT - Software,Information Technology
+MRF,INE883A01011,Auto Components,Automobile and Auto Components
+MRPL,INE103A01014,Petroleum Products,Oil Gas & Consumable Fuels
+MSUMI,INE0FS801015,Auto Components,Automobile and Auto Components
+MTARTECH,INE864I01014,Electrical Equipment,Capital Goods
+MUTHOOTFIN,INE414G01012,Finance,Financial Services
+NAM-INDIA,INE298J01013,Capital Markets,Financial Services
+NATCOPHARM,INE987B01026,Pharmaceuticals & Biotechnology,Healthcare
+NATIONALUM,INE139A01034,Non - Ferrous Metals,Metals & Mining
+NAUKRI,INE663F01032,Retailing,Consumer Services
+NAVA,INE725A01030,Power,Power
+NAVINFLUOR,INE048G01026,Chemicals & Petrochemicals,Chemicals
+NBCC,INE095N01031,Construction,Construction
+NCC,INE868B01028,Construction,Construction
+NESTLEIND,INE239A01024,Food Products,Fast Moving Consumer Goods
+NETWEB,INE0NT901020,IT - Services,Information Technology
+NEULANDLAB,INE794A01010,Pharmaceuticals & Biotechnology,Healthcare
+NH,INE410P01011,Healthcare Services,Healthcare
+NHPC,INE848E01016,Power,Power
+NIACL,INE470Y01017,Insurance,Financial Services
+NLCINDIA,INE589A01014,Power,Power
+NMDC,INE584A01023,Minerals & Mining,Metals & Mining
+NSLNISP,INE0NNS01018,Ferrous Metals,Metals & Mining
+NTPC,INE733E01010,Power,Power
+NTPCGREEN,INE0ONG01011,Power,Power
+NUVAMA,INE531F01023,Capital Markets,Financial Services
+NUVOCO,INE118D01016,Cement & Cement Products,Construction Materials
+NYKAA,INE388Y01029,Retailing,Consumer Services
+OBEROIRLTY,INE093I01010,Realty,Realty
+OFSS,INE881D01027,IT - Software,Information Technology
+OIL,INE274J01014,Oil,Oil Gas & Consumable Fuels
+OLAELEC,INE0LXG01040,Automobiles,Automobile and Auto Components
+OLECTRA,INE260D01016,Automobiles,Automobile and Auto Components
+ONESOURCE,INE013P01021,Pharmaceuticals & Biotechnology,Healthcare
+ONGC,INE213A01029,Oil,Oil Gas & Consumable Fuels
+PAGEIND,INE761H01022,Textiles & Apparels,Textiles
+PARADEEP,INE088F01024,Fertilizers & Agrochemicals,Chemicals
+PATANJALI,INE619A01035,Agricultural Food & other Products,Fast Moving Consumer Goods
+PAYTM,INE982J01020,Financial Technology (Fintech),Financial Services
+PCBL,INE602A01031,Chemicals & Petrochemicals,Chemicals
+PERSISTENT,INE262H01021,IT - Software,Information Technology
+PETRONET,INE347G01014,Gas,Oil Gas & Consumable Fuels
+PFC,INE134E01011,Finance,Financial Services
+PFOCUS,INE367G01038,Entertainment,Media Entertainment & Publication
+PGEL,INE457L01029,Consumer Durables,Consumer Durables
+PHOENIXLTD,INE211B01039,Realty,Realty
+PIDILITIND,INE318A01026,Chemicals & Petrochemicals,Chemicals
+PIIND,INE603J01030,Fertilizers & Agrochemicals,Chemicals
+PINELABS,INE15B701018,Financial Technology (Fintech),Financial Services
+PIRAMALFIN,INE202B01038,Finance,Financial Services
+PNB,INE160A01022,Banks,Financial Services
+PNBHOUSING,INE572E01012,Finance,Financial Services
+POLICYBZR,INE417T01026,Financial Technology (Fintech),Financial Services
+POLYCAB,INE455K01017,Industrial Products,Capital Goods
+POLYMED,INE205C01021,Healthcare Equipment & Supplies,Healthcare
+POONAWALLA,INE511C01022,Finance,Financial Services
+POWERGRID,INE752E01010,Power,Power
+POWERINDIA,INE07Y701011,Electrical Equipment,Capital Goods
+PPLPHARMA,INE0DK501011,Pharmaceuticals & Biotechnology,Healthcare
+PREMIERENE,INE0BS701011,Electrical Equipment,Capital Goods
+PRESTIGE,INE811K01011,Realty,Realty
+PRIVISCL,INE959A01019,Chemicals & Petrochemicals,Chemicals
+PTCIL,INE596F01018,Industrial Products,Capital Goods
+PVRINOX,INE191H01014,Entertainment,Media Entertainment & Publication
+PWL,INE0LP301011,Other Consumer Services,Consumer Services
+RADICO,INE944F01028,Beverages,Fast Moving Consumer Goods
+RAILTEL,INE0DD101019,Telecom - Services,Telecommunication
+RAINBOW,INE961O01016,Healthcare Services,Healthcare
+RAMCOCEM,INE331A01037,Cement & Cement Products,Construction Materials
+RBLBANK,INE976G01028,Banks,Financial Services
+RECLTD,INE020B01018,Finance,Financial Services
+REDINGTON,INE891D01026,Commercial Services & Supplies,Services
+RELIANCE,INE002A01018,Petroleum Products,Oil Gas & Consumable Fuels
+RHIM,INE743M01012,Industrial Products,Capital Goods
+RITES,INE320J01015,Construction,Construction
+RKFORGE,INE399G01023,Auto Components,Automobile and Auto Components
+RPOWER,INE614G01033,Power,Power
+RRKABEL,INE777K01022,Industrial Products,Capital Goods
+RUBICON,INE506V01022,Pharmaceuticals & Biotechnology,Healthcare
+RVNL,INE415G01027,Construction,Construction
+SAGILITY,INE0W2G01015,IT - Services,Information Technology
+SAIL,INE114A01011,Ferrous Metals,Metals & Mining
+SAILIFE,INE570L01029,Pharmaceuticals & Biotechnology,Healthcare
+SAMMAANCAP,INE148I01020,Finance,Financial Services
+SANSERA,INE953O01021,Auto Components,Automobile and Auto Components
+SARDAEN,INE385C01021,Ferrous Metals,Metals & Mining
+SBICARD,INE018E01016,Finance,Financial Services
+SBILIFE,INE123W01016,Insurance,Financial Services
+SBIN,INE062A01020,Banks,Financial Services
+SCHAEFFLER,INE513A01022,Auto Components,Automobile and Auto Components
+SCHNEIDER,INE839M01018,Electrical Equipment,Capital Goods
+SCI,INE109A01011,Transport Services,Services
+SHREECEM,INE070A01015,Cement & Cement Products,Construction Materials
+SHRIPISTON,INE526E01018,Auto Components,Automobile and Auto Components
+SHRIRAMFIN,INE721A01047,Finance,Financial Services
+SHYAMMETL,INE810G01011,Industrial Products,Capital Goods
+SIEMENS,INE003A01024,Electrical Equipment,Capital Goods
+SIGNATURE,INE903U01023,Realty,Realty
+SJVN,INE002L01015,Power,Power
+SOBHA,INE671H01015,Realty,Realty
+SOLARINDS,INE343H01029,Chemicals & Petrochemicals,Chemicals
+SONACOMS,INE073K01018,Auto Components,Automobile and Auto Components
+SRF,INE647A01010,Chemicals & Petrochemicals,Chemicals
+STARHEALTH,INE575P01011,Insurance,Financial Services
+STLTECH,INE089C01029,Telecom - Equipment & Accessories,Telecommunication
+SUMICHEM,INE258G01013,Fertilizers & Agrochemicals,Chemicals
+SUNDARMFIN,INE660A01013,Finance,Financial Services
+SUNPHARMA,INE044A01036,Pharmaceuticals & Biotechnology,Healthcare
+SUNTV,INE424H01027,Entertainment,Media Entertainment & Publication
+SUPREMEIND,INE195A01028,Industrial Products,Capital Goods
+SUZLON,INE040H01021,Electrical Equipment,Capital Goods
+SWANCORP,INE665A01038,Chemicals & Petrochemicals,Chemicals
+SWIGGY,INE00H001014,Retailing,Consumer Services
+SYNGENE,INE398R01022,Healthcare Services,Healthcare
+SYRMA,INE0DYJ01015,Industrial Manufacturing,Capital Goods
+TARIL,INE763I01026,Electrical Equipment,Capital Goods
+TATACAP,INE976I01016,Finance,Financial Services
+TATACHEM,INE092A01019,Chemicals & Petrochemicals,Chemicals
+TATACOMM,INE151A01013,Telecom - Services,Telecommunication
+TATACONSUM,INE192A01025,Agricultural Food & other Products,Fast Moving Consumer Goods
+TATAELXSI,INE670A01012,IT - Software,Information Technology
+TATAINVEST,INE672A01026,Finance,Financial Services
+TATAPOWER,INE245A01021,Power,Power
+TATASTEEL,INE081A01020,Ferrous Metals,Metals & Mining
+TATATECH,INE142M01025,IT - Services,Information Technology
+TBOTEK,INE673O01025,Leisure Services,Consumer Services
+TCS,INE467B01029,IT - Software,Information Technology
+TDPOWERSYS,INE419M01035,Electrical Equipment,Capital Goods
+TECHM,INE669C01036,IT - Software,Information Technology
+TECHNOE,INE285K01026,Construction,Construction
+TEGA,INE011K01018,Industrial Manufacturing,Capital Goods
+TEJASNET,INE010J01012,Telecom - Equipment & Accessories,Telecommunication
+TENNIND,INE19RI01016,Auto Components,Automobile and Auto Components
+THANGAMAYL,INE085J01014,Consumer Durables,Consumer Durables
+THERMAX,INE152A01029,Electrical Equipment,Capital Goods
+TIINDIA,INE974X01010,Auto Components,Automobile and Auto Components
+TIMKEN,INE325A01013,Industrial Products,Capital Goods
+TITAGARH,INE615H01020,Industrial Manufacturing,Capital Goods
+TITAN,INE280A01028,Consumer Durables,Consumer Durables
+TMCV,INE1TAE01010,"Agricultural, Commercial & Construction Vehicles",Capital Goods
+TMPV,INE155A01022,Automobiles,Automobile and Auto Components
+TORNTPHARM,INE685A01028,Pharmaceuticals & Biotechnology,Healthcare
+TORNTPOWER,INE813H01021,Power,Power
+TRENT,INE849A01020,Retailing,Consumer Services
+TRIDENT,INE064C01022,Textiles & Apparels,Textiles
+TRITURBINE,INE152M01016,Electrical Equipment,Capital Goods
+TTML,INE517B01013,Telecom - Services,Telecommunication
+TVSMOTOR,INE494B01023,Automobiles,Automobile and Auto Components
+UBL,INE686F01025,Beverages,Fast Moving Consumer Goods
+UCOBANK,INE691A01018,Banks,Financial Services
+ULTRACEMCO,INE481G01011,Cement & Cement Products,Construction Materials
+UNIONBANK,INE692A01016,Banks,Financial Services
+UNITDSPR,INE854D01024,Beverages,Fast Moving Consumer Goods
+UNOMINDA,INE405E01023,Auto Components,Automobile and Auto Components
+UPL,INE628A01036,Fertilizers & Agrochemicals,Chemicals
+URBANCO,INE0CAZ01013,Retailing,Consumer Services
+USHAMART,INE228A01035,Industrial Products,Capital Goods
+UTIAMC,INE094J01016,Capital Markets,Financial Services
+VAML,INE1CDF01017,Non - Ferrous Metals,Metals & Mining
+VBL,INE200M01039,Beverages,Fast Moving Consumer Goods
+VEDL,INE205A01025,Diversified Metals,Metals & Mining
+VEDPOWER,INE694L01019,Power,Power
+VIJAYA,INE043W01024,Healthcare Services,Healthcare
+VISL,INE1CLE01013,Ferrous Metals,Metals & Mining
+VMM,INE01EA01019,Retailing,Consumer Services
+VOGL,INE704J01044,Oil,Oil Gas & Consumable Fuels
+VOLTAS,INE226A01021,Consumer Durables,Consumer Durables
+VTL,INE825A01020,Textiles & Apparels,Textiles
+WAAREEENER,INE377N01017,Electrical Equipment,Capital Goods
+WELCORP,INE191B01025,Industrial Products,Capital Goods
+WELSPUNLIV,INE192B01031,Textiles & Apparels,Textiles
+WHIRLPOOL,INE716A01013,Consumer Durables,Consumer Durables
+WIPRO,INE075A01022,IT - Software,Information Technology
+WOCKPHARMA,INE049B01025,Pharmaceuticals & Biotechnology,Healthcare
+YESBANK,INE528G01035,Banks,Financial Services
+ZEEL,INE256A01028,Entertainment,Media Entertainment & Publication
+ZENSARTECH,INE520A01027,IT - Software,Information Technology
+ZENTEC,INE251B01027,Aerospace & Defense,Capital Goods
+ZFCVINDIA,INE342J01019,Auto Components,Automobile and Auto Components
+ZYDUSLIFE,INE010B01027,Pharmaceuticals & Biotechnology,Healthcare
+ZYDUSWELL,INE768C01028,Food Products,Fast Moving Consumer Goods
