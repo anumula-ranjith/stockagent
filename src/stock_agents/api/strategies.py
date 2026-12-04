@@ -365,7 +365,7 @@ class SignalSelection(BaseModel):
 
 
 class ResultAction(BaseModel):
-    action: Literal["email", "watchlist", "portfolio"]
+    action: Literal["email", "preview", "watchlist", "portfolio"]
     revision: str = Field(min_length=1, max_length=64)
     rows: list[SignalSelection] = Field(min_length=1)
     recipient: EmailStr | None = None
@@ -385,11 +385,13 @@ def act_on_results(strategy_id: UUID, body: ResultAction, user: CurrentUser):
         matches = [(day, row) for day, rows in batches for row in rows if (day, row["ticker"]) in requested]
         if len(matches) != len(requested):
             raise HTTPException(409, "The selected rows do not match this saved scan.")
-        if body.action == "email":
-            if not user.email_verified:
+        if body.action in ("preview", "email"):
+            if body.action == "email" and not user.email_verified:
                 raise HTTPException(422, "Verify your email before sending strategy results.")
             recipient = body.recipient or strategy["email_recipient"] or user.email
             message = selected_signals_message(strategy["name"], matches, recipient)
+            if body.action == "preview":
+                return {"subject": str(message["Subject"]), "html": message.get_body(("html",)).get_content()}
         else:
             if not body.destination:
                 raise HTTPException(422, "Choose a destination.")

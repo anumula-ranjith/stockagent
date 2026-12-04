@@ -172,7 +172,7 @@
 .nav {
   composes: section-links from global;
   display:flex; flex-wrap:wrap; gap:4px; padding:5px;
-  background:var(--panel); border:1px solid var(--line); border-radius:16px;
+  background:var(--panel); border:0; border-radius:16px;
   position:sticky; top:60px; z-index:10;
 }
 

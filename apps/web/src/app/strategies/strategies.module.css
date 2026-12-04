@@ -10,6 +10,13 @@
 .toolbarHead {width:100%;display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:12px;}
 .strategyPicker {display:flex;align-items:end;gap:8px;max-width:100%;}
 .strategyPicker label {min-width:0;}
+.savedStrategies {padding:16px 20px;margin-block:10px;}
+.savedStrategiesHead {display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:16px;}
+.savedStrategiesHead h2 {font-size:1rem;margin:0;}
+.savedStrategiesHead p,.emptyStrategies {font-size:13px;color:var(--muted);margin:5px 0 0;}
+.savedStrategiesHead .strategyPicker select {min-width:min(22rem,70vw);}
+.savedStrategyLinks {display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.emptyStrategies {padding-top:12px;}
 @media(max-width:620px){.dateScan {margin-inline-start:0;width:100%;}}
 .check {display:flex;align-items:center;gap:10px;line-height:1.5;}
 .check input {width:auto!important;flex:0 0 auto;}
@@ -46,3 +53,8 @@
 .info p,.info ul {margin-top:12px;font-size:14px;line-height:1.55;}
 .info ul {padding-inline-start:20px;list-style:disc;}
 .message {padding:14px 18px;border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);margin-bottom:18px;overflow-wrap:anywhere;}
+.fold { margin-block:10px; }
+.fold > summary { padding:12px 18px; cursor:pointer; font-weight:600; }
+.fold > summary:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; border-radius:var(--radius); }
+.fold .top { margin-bottom:0; }
+.sell { display:inline-block; padding:5px 9px; border-radius:var(--radius); color:var(--short); background:color-mix(in srgb,var(--short) 10%,var(--panel)); font-weight:650; font-size:12px; }

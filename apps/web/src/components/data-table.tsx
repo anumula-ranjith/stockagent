@@ -8,10 +8,11 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "luci
 import { useState, type ReactNode } from "react";
 import { State } from "./presentation";
 
-export function DataTable<T>({ data, columns, label, empty, pageSize = 25, renderToolbar, selection }: {
+export function DataTable<T>({ data, columns, label, empty, pageSize = 25, renderToolbar, selection, scrollClassName }: {
   data: T[]; columns: ColumnDef<T>[]; label: string; empty: string; pageSize?: number;
   renderToolbar?: (sortedRows: T[]) => ReactNode;
   selection?: {header:ReactNode; cell:(row:T)=>ReactNode};
+  scrollClassName?: string;
 }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const table = useReactTable({
@@ -24,7 +25,7 @@ export function DataTable<T>({ data, columns, label, empty, pageSize = 25, rende
   return <>
     {toolbar}
     {!data.length ? <State>{empty}</State> : <>
-    <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
+    <div className={scrollClassName ? `table-scroll ${scrollClassName}` : "table-scroll"} tabIndex={0} role="region" aria-label={label}>
       <table aria-label={label}>
         <thead>{table.getHeaderGroups().map(group => <tr key={group.id}>
           {selection&&<th scope="col">{selection.header}</th>}

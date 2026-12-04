@@ -26,6 +26,22 @@ export class ApiError extends Error {
   }
 }
 
+function validationDetails(detail: unknown): string | undefined {
+  if (typeof detail === "string") return detail;
+  if (!Array.isArray(detail)) return;
+  const messages = detail.flatMap(issue => {
+    if (!issue || typeof issue.msg !== "string") return [];
+    const path = Array.isArray(issue.loc) ? issue.loc.filter((part: unknown) =>
+      part !== "body" && part !== "query" && part !== "path") : [];
+    const field = path.join(" / ").replace(/_/g, " ").replace(/pct/g, "(%)");
+    const message = issue.type === "extra_forbidden"
+      ? "This option is unsupported by the running API."
+      : issue.msg.replace(/^Value error, /, "");
+    return [field ? field + ": " + message : message];
+  });
+  return [...new Set(messages)].join(". ") || undefined;
+}
+
 export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (init.method && !["GET", "HEAD"].includes(init.method.toUpperCase())) headers.set("X-Stock-Agents-Request", "1");
@@ -36,10 +52,10 @@ export async function apiResponse(path: string, init: RequestInit = {}): Promise
   });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    const detail = typeof data?.detail === "string" ? data.detail : null;
+    const detail = validationDetails(data?.detail);
     throw new ApiError(response.status, response.status === 429
       ? "Rate limit reached. Try again later."
-      : detail || (response.status === 422 ? "Check the inputs and try again." : "The request could not be completed."));
+      : detail || (response.status === 422 ? "Check the inputs and try again." : `The server returned HTTP ${response.status}. Try again or report this status if it persists.`));
   }
   return response;
 }

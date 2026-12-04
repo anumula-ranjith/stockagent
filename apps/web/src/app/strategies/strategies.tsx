@@ -13,18 +13,18 @@ import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { ResultActions } from "./result-actions";
-import { savedScreen, type ScreenFilters } from "@/lib/screen-filters";
-import { newStrategy, rankedCrossoverStrategy, strategyBody, strategyDraft, type Strategy, type StrategyBatch, type StrategyDraft, type StrategyHistory, type StrategyResult, type SignalRow } from "@/lib/strategy-types";
+import type { ScreenFilters } from "@/lib/screen-filters";
+import { signalLabel as label, newStrategy, strategyBody, strategyDraft, type Strategy, type StrategyBatch, type StrategyDraft, type StrategyHistory, type StrategyResult, type SignalRow } from "@/lib/strategy-types";
 import s from "../screener/screener.module.css";
 import c from "./strategies.module.css";
 
 const num = (n:number|null) => n == null ? "—" : n.toLocaleString("en-IN",{maximumFractionDigits:2});
-const label = (value:string) => value === "extreme_buy" ? "Extreme Buy" : "Buy";
+
 const columns:ColumnDef<SignalRow>[] = [
   {accessorKey:"ticker",header:"Company",cell:({row})=><div><StockIdentity ticker={row.original.ticker}/><small className={c.company}>{row.original.company_name}</small></div>},
-  {accessorKey:"signal",header:"Signal",cell:({row})=><span className={row.original.signal==='extreme_buy'?c.extreme:c.buy}>{label(row.original.signal)}</span>},
-  {id:"ema",header:"EMA crossover",cell:({row})=><span>{row.original.ema_crossover_date??"—"}<small className={c.company}>{row.original.ema_buy?"Buy window":"Outside buy window"}</small></span>},
-  {id:"macd",header:"MACD crossover",cell:({row})=><span>{row.original.macd_crossover_date??"—"}<small className={c.company}>{row.original.macd_buy?"Buy window":"Outside buy window"}</small></span>},
+  {accessorKey:"signal",header:"Signal",cell:({row})=><span className={row.original.signal.endsWith('sell')?c.sell:row.original.signal==='extreme_buy'?c.extreme:c.buy}>{label(row.original.signal)}</span>},
+  {id:"ema",header:"EMA crossover",cell:({row})=><span>{row.original.ema_crossover_date??"—"}<small className={c.company}>{(row.original.ema_sell??row.original.ema_buy)?"In signal window":"Outside signal window"}</small></span>},
+  {id:"macd",header:"MACD crossover",cell:({row})=><span>{row.original.macd_crossover_date??"—"}<small className={c.company}>{(row.original.macd_sell??row.original.macd_buy)?"In signal window":"Outside signal window"}</small></span>},
   {accessorKey:"close",header:"Close · ₹",cell:({row})=>num(row.original.close)},
   {id:"ema_values",header:"EMA fast / slow",cell:({row:r})=>`${num(r.original.ema_fast)} / ${num(r.original.ema_slow)}`},
   {id:"macd_values",header:"MACD / signal",cell:({row:r})=>`${num(r.original.macd)} / ${num(r.original.macd_signal)}`},
@@ -39,6 +39,8 @@ const rankingColumns:ColumnDef<SignalRow>[]=[
 
 function StrategyInfo({draft, indexName}:{draft:StrategyDraft; indexName:string}) {
   const {screen, top_combined, ema_lookback, macd_lookback, combined_lookback} = draft;
+  const side=label(draft.direction);
+  const position=draft.direction==="sell"?"below":"above";
   const paired = draft.signal_mode === "both_with_today";
   return <>
     <button type="button" className="icon-button" popoverTarget="strategy-info"
@@ -51,22 +53,22 @@ function StrategyInfo({draft, indexName}:{draft:StrategyDraft; indexName:string}
         ? `The current settings rank stocks in ${indexName} by Combined score and check the top ${top_combined} for crossovers.`
         : `The current settings check stocks in ${indexName} for crossovers.`}</p>
       <ul>
-        <li>EMA {screen.ema_fast} crosses above EMA {screen.ema_slow} within the latest {ema_lookback || "…"} trading sessions.</li>
-        <li>MACD ({screen.macd_fast}, {screen.macd_slow}) crosses above its {screen.macd_signal}-session signal line within the latest {macd_lookback || "…"} trading sessions.</li>
+        <li>EMA {screen.ema_fast} crosses {position} EMA {screen.ema_slow} within the latest {ema_lookback || "…"} trading sessions.</li>
+        <li>MACD ({screen.macd_fast}, {screen.macd_slow}) crosses {position} its {screen.macd_signal}-session signal line within the latest {macd_lookback || "…"} trading sessions.</li>
       </ul>
       <p>{paired
-        ? "Extreme Buy requires both crossovers in their respective windows, with at least one on the latest completed session."
-        : `Either crossover in its window gives a Buy. When both cross within the latest ${combined_lookback || "…"} trading sessions, the signal is Extreme Buy.`}
+        ? `Extreme ${side} requires both crossovers in their respective windows, with at least one on the latest completed session.`
+        : `Either crossover in its window gives a ${side}. When both cross within the latest ${combined_lookback || "…"} trading sessions, the signal is Extreme ${side}.`}
         {" "}{draft.require_above && (paired
-          ? "Both indicators must still be above their comparison lines."
-          : "Each qualifying indicator must still be above its comparison line.")}</p>
+          ? `Both indicators must still be ${position} their comparison lines.`
+          : `Each qualifying indicator must still be ${position} its comparison line.`)}</p>
       <p>All windows include the latest completed session. Your universe and screener filters also apply.</p>
     </section>
   </>;
 }
 
 function RankedShortlist({result}:{result:StrategyResult}) {
-  const [expanded,setExpanded]=useState(true);
+  const [expanded,setExpanded]=useState(false);
   const stocks=result.ranked_universe ?? [];
   const matches=new Set(result.rows.map(row=>row.ticker));
   return <section className={`surface ${c.history}`} aria-labelledby="shortlist-heading">
@@ -167,8 +169,8 @@ function CrossoverHistory({user,strategy,range,clearRange,recipient,busy}:{user:
     }
     setVisiblePages(count=>count+1);
   }
-  return <section className={`surface ${c.history}`} aria-labelledby="past-crossovers">
-    <div className={s.resultHead}><div><h2 id="past-crossovers">Historical crossovers</h2>
+  return <details className={`surface ${c.fold}`} open={strategy.matches === 0 || Boolean(range)}><summary id="past-crossovers">Historical crossovers</summary>
+    <div className={s.resultHead}><div>
       <p>{strategy.name} · {range?`${range.from_date} through ${range.to_date}`:"All saved sessions"} · current rules</p></div>
       <div className={s.resultTools}>{range&&<Button variant="ghost" onClick={clearRange}>Show all dates</Button>}
         <span aria-live="polite">{selecting?"Selecting all matches…":`${picked.length} selected`}</span>
@@ -186,7 +188,7 @@ function CrossoverHistory({user,strategy,range,clearRange,recipient,busy}:{user:
             <td>{label(r.signal)}</td><td>{r.ema_crossover_date??"—"}</td><td>{r.macd_crossover_date??"—"}</td></tr>)}</tbody></table>
       </div>:!history.isError&&<State>No qualifying companies in the saved sessions for these rules.</State>}
     {(history.hasNextPage||visiblePages<pages.length)&&<Button variant="ghost" disabled={selecting||history.isFetching} onClick={showOlder}>Load older matches</Button>}
-  </section>;
+  </details>;
 }
 
 function SignalResults({user,busy,selected,batchRevision,displayed,source,recipient}:{
@@ -195,6 +197,7 @@ function SignalResults({user,busy,selected,batchRevision,displayed,source,recipi
   const [search,setSearch]=useState("");
   const [signal,setSignal]=useState("all");
   const selection=useSignalSelection();
+  const direction=displayed?.direction??"buy";
   const selectable=!!(selected&&batchRevision&&displayed?.asof);
   const rows=useMemo(()=>(displayed?.rows??[]).filter(row=>
     (signal==="all"||row.signal===signal)&&`${row.ticker} ${row.company_name??""}`.toLowerCase().includes(search.toLowerCase().trim())
@@ -205,14 +208,14 @@ function SignalResults({user,busy,selected,batchRevision,displayed,source,recipi
   const hiddenCount=picked.length-visibleCount;
   return <div className="surface">
           <div className={s.resultHead}><div><h2>Crossover signals</h2><p>{source||(displayed?"Default settings preview · not saved · preview again after editing":"Preview or save your settings to see matching companies.")}</p></div>
-            <div className={s.resultTools}><label className="field">Find company<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ticker"/></label><label className="field">Signal<select value={signal} onChange={e=>setSignal(e.target.value)}><option value="all">All signals</option><option value="buy">Buy</option><option value="extreme_buy">Extreme Buy</option></select></label>
+            <div className={s.resultTools}><label className="field">Find company<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ticker"/></label><label className="field">Signal<select value={signal} onChange={e=>setSignal(e.target.value)}><option value="all">All signals</option><option value={direction}>{label(direction)}</option><option value={`extreme_${direction}`}>Extreme {label(direction)}</option></select></label>
               {selectable&&<><span aria-live="polite">{picked.length} selected{hiddenCount>0?` (${hiddenCount} outside filter)`:""}</span>
               {picked.length>0&&<Button variant="ghost" onClick={selection.clear}>Clear selection</Button>}</>}
               <ResultActions user={user} disabled={busy} defaultRecipient={recipient}
                 selection={selected&&batchRevision&&displayed?.asof?{strategyId:selected,revision:batchRevision,rows:picked.map(row=>({ticker:row.ticker,asof:displayed.asof!}))}:null}/>
             </div>
           </div>
-          {displayed?<DataTable columns={displayed.ranked_universe?[...columns.slice(0,2),...rankingColumns,...columns.slice(2)]:columns} data={rows} selection={selectable?{
+          {displayed?<DataTable scrollClassName={c.shortlistScroll} columns={displayed.ranked_universe?[...columns.slice(0,2),...rankingColumns,...columns.slice(2)]:columns} data={rows} selection={selectable?{
             header:<SelectAll label="Select all matches" checked={allChecked} mixed={visibleCount>0&&!allChecked} disabled={busy} onChange={checked=>selection.toggle(rows.map(row=>row.ticker),checked)}/>,
             cell:row=><input type="checkbox" aria-label={`Select ${row.ticker}`} disabled={busy} checked={selection.keys.has(row.ticker)}
               onChange={event=>selection.toggle([row.ticker],event.target.checked)}/>,
@@ -253,7 +256,7 @@ function DailyAlertEditor({initial, busy, save}:{initial:string[]; busy:boolean;
 function StrategyWorkspace({user}:{user:string}) {
   const client=useQueryClient();
   const [selected,setSelected]=useState("");
-  const [settingsOpen,setSettingsOpen]=useState(true);
+  const [settingsOpen,setSettingsOpen]=useState(false);
   const settingsForm=useRef<HTMLFormElement>(null);
   const [scanDate,setScanDate]=useState("");
   const [toDate,setToDate]=useState("");
@@ -329,14 +332,29 @@ function StrategyWorkspace({user}:{user:string}) {
   function submit(e:FormEvent){e.preventDefault();if(draft.screen.ema_fast>=draft.screen.ema_slow||draft.screen.macd_fast>=draft.screen.macd_slow){setMessage("Each fast period must be shorter than its slow period.");return;}save.mutate();}
   const recipient=savedStrategy?.email_recipient||strategies.data?.email_recipient||"";
   const data=result??options.data;
-  const displayed=result??(!selected&&draft.signal_mode==="either"&&draft.top_combined===null?options.data:null);
+  const displayed=result??(!selected&&draft.direction==="buy"&&draft.signal_mode==="either"&&draft.top_combined===null?options.data:null);
   const period=(key:'ema_lookback'|'macd_lookback',title:string)=><label className="field">{title}<input required type="number" min={1} max={20} value={draft[key]} onChange={e=>set({[key]:e.target.valueAsNumber})}/></label>;
   return <>
-    <div className={`surface ${c.top}`}>
-      <div className={c.toolbarHead}>
-      <div className={c.strategyPicker}><label className="field">Saved strategy<select value={selected} disabled={busy} onChange={e=>choose(e.target.value)}><option value="">New strategy</option>{strategies.data?.strategies.map(row=><option key={row.id} value={row.id}>{row.name}{row.enabled?'':' · paused'}</option>)}</select></label>
-      <StrategyInfo draft={draft} indexName={data?.index_options?.[draft.screen.index_code]??draft.screen.index_code}/>
+    <section className={`surface ${c.savedStrategies}`} aria-labelledby="saved-strategies-heading">
+      <div className={c.savedStrategiesHead}>
+        <div><h2 id="saved-strategies-heading">Crossover strategies</h2>
+          <p>{strategies.isPending ? "Loading your saved strategies…" : `${strategies.data?.strategies.length ?? 0} saved · choose one to view its signals and history`}</p></div>
+        <div className={c.strategyPicker}>
+          <label className="field">Saved strategy<select value={selected} disabled={busy || strategies.isPending} onChange={e=>choose(e.target.value)}>
+            <option value="">New strategy</option>{strategies.data?.strategies.map(row=><option key={row.id} value={row.id}>{row.name}{row.enabled?'':' · paused'}</option>)}
+          </select></label>
+          <StrategyInfo draft={draft} indexName={data?.index_options?.[draft.screen.index_code]??draft.screen.index_code}/>
+        </div>
       </div>
+      {strategies.data?.strategies.length ? <div className={c.savedStrategyLinks} aria-label="Choose a saved strategy">
+        {strategies.data.strategies.map(row=><Button key={row.id} type="button" variant={selected===row.id?"primary":"secondary"}
+          aria-pressed={selected===row.id} disabled={busy} onClick={()=>choose(row.id)}>
+          {row.name}{row.enabled?'':' · paused'}
+        </Button>)}
+      </div> : !strategies.isPending && !strategies.isError ? <p className={c.emptyStrategies}>No saved strategies yet. Open the scan settings below, configure a crossover, then save it.</p> : null}
+    </section>
+    <details className={`surface ${c.fold}`}><summary>Strategy and scan dates</summary><div className={c.top}>
+      <div className={c.toolbarHead}>
       <form className={c.dateScan} onSubmit={e=>{
         e.preventDefault();
         if(!settingsForm.current?.checkValidity()){setSettingsOpen(true);setMessage("Check the strategy settings before running the historical scan.");return;}
@@ -351,20 +369,14 @@ function StrategyWorkspace({user}:{user:string}) {
         <Button type="submit" variant="secondary" disabled={busy||!scanDate}>{toDate?"Run date range":"Run for date"}</Button>
       </form>
       </div>
-      <Button variant="ghost" disabled={busy} onClick={()=>choose("")}>New strategy</Button>
-      {(["Rule1","CrossoverMath"] as const).map(name=><Button key={name} variant="secondary" disabled={busy} onClick={()=>{
-        choose("");setDraft(rankedCrossoverStrategy(name));
-        setMessage("Choose a Nifty index and the number of top stocks by Combined score. Save to run the daily scan.");
-      }}>New {name}</Button>)}
-      <Button variant="secondary" disabled={busy} onClick={()=>{screenSet({...savedScreen(user),ema_rule:'any',macd_rule:'any'});setMessage("Browser screener filters copied. Strategy windows control crossovers; review and save.");}}>Copy screener filters</Button>
-      {selected&&<Button disabled={busy} onClick={()=>run.mutate(null)}>Run saved strategy</Button>}
       {savedStrategy&&<DailyAlertEditor key={savedStrategy.id} busy={busy} save={dailyRecipients.mutateAsync}
         initial={savedStrategy.daily_email_recipients??(savedStrategy.email_enabled&&recipient?[recipient]:[])}/>}
     </div>
+    </details>
     {strategies.isError&&<State error>{strategies.error.message}</State>}
     {options.isError&&<State error>{options.error.message}</State>}
     <div className={s.layout}>
-      <UniverseFilters draft={draft.screen} set={screenSet} data={data}/>
+      {settingsOpen&&<UniverseFilters draft={draft.screen} set={screenSet} data={data}/>}
       <div className={c.sidebarTools}>
         <Button type="button" variant="secondary" aria-controls="strategy-settings" aria-expanded={settingsOpen}
           onClick={()=>setSettingsOpen(open=>!open)}>
@@ -375,31 +387,38 @@ function StrategyWorkspace({user}:{user:string}) {
       <form id="strategy-settings" ref={settingsForm} hidden={!settingsOpen} onSubmit={submit} className={s.filter}>
         <h2>Strategy settings</h2>
         <label className="field">Name<input required maxLength={80} value={draft.name} onChange={e=>set({name:e.target.value})}/></label>
+        <label className="field">Crossover direction<select value={draft.direction} onChange={e=>{
+          const direction=e.target.value==="sell"?"sell":"buy";
+          set({direction,name:/^Crossover (Buy|Sell) Signal$/.test(draft.name)?`Crossover ${label(direction)} Signal`:draft.name});
+          setResult(null);setBatchRevision(null);
+        }}><option value="buy">Buy · crosses above</option><option value="sell">Sell · crosses below</option></select></label>
         <fieldset><legend>Combined-score shortlist</legend>
           <label className={c.check}><input type="checkbox" checked={draft.top_combined!==null} onChange={e=>set({top_combined:e.target.checked?30:null})}/>Screen only the top Combined scores</label>
           {draft.top_combined!==null&&<label className="field">Top stock count<input type="number" required min={1} max={500} value={Number.isFinite(draft.top_combined)?draft.top_combined:""} onChange={e=>set({top_combined:e.target.valueAsNumber})}/></label>}
           <p className={s.note}>Uses the ranker’s default Combined score within your selected index, cap, industry and F&amp;O universe. Selects the highest scores before applying crossover and other screener conditions. Ties use ticker order.</p>
         </fieldset>
         <fieldset><legend>Crossover windows</legend>
-          <label className="field">Signal rule<select value={draft.signal_mode} onChange={e=>set({signal_mode:e.target.value as StrategyDraft['signal_mode']})}><option value="either">Either crossover; combine for Extreme Buy</option><option value="both_with_today">Both crossovers, at least one this session</option></select></label>
-          {period('ema_lookback','EMA Buy · recent sessions')}{period('macd_lookback','MACD Buy · recent sessions')}
-          <label className={c.check}><input type="checkbox" checked={draft.require_above} onChange={e=>set({require_above:e.target.checked})}/>Require indicators to remain above today</label>
+          <label className="field">Signal rule<select value={draft.signal_mode} onChange={e=>set({signal_mode:e.target.value as StrategyDraft['signal_mode']})}><option value="either">Either crossover; combine for Extreme {label(draft.direction)}</option><option value="both_with_today">Both crossovers, at least one this session</option></select></label>
+          {period('ema_lookback',`EMA ${label(draft.direction)} · recent sessions`)}{period('macd_lookback',`MACD ${label(draft.direction)} · recent sessions`)}
+          <label className={c.check}><input type="checkbox" checked={draft.require_above} onChange={e=>set({require_above:e.target.checked})}/>Require indicators to remain {draft.direction==="sell"?"below":"above"} today</label>
         </fieldset>
         <div className={c.actions}><Button type="submit" disabled={busy}>{save.isPending?"Saving…":"Save strategy and scan"}</Button><Button type="button" variant="secondary" disabled={busy} onClick={e=>{if(e.currentTarget.form?.reportValidity())preview.mutate(null);}}>Preview</Button></div>
       </form>
       <section className={`${s.results} ${settingsOpen?"":c.fullWidth}`} aria-label="Strategy results" aria-busy={busy}>
         {message&&<p className={c.message} role="status">{message}</p>}
         {busy&&<p role="status">{save.isPending?"Saving strategy and recent history…":"Working…"}</p>}
-        <div className={s.stats}><div><span>Completed price session</span><strong>{displayed?.asof??"—"}</strong></div><div><span>Buy signals</span><strong>{displayed?.rows.filter(r=>r.signal==='buy').length??0}</strong></div><div><span>Extreme Buy signals</span><strong>{displayed?.rows.filter(r=>r.signal==='extreme_buy').length??0}</strong></div></div>
         <SignalResults key={JSON.stringify([selected,batchRevision,displayed?.asof])}
           user={user} busy={busy} selected={selected} batchRevision={batchRevision} displayed={displayed} source={source} recipient={recipient}/>
         {displayed?.ranked_universe&&<RankedShortlist result={displayed}/>}
         {rangeErrors.length>0&&<details><summary>Unavailable sessions ({rangeErrors.length})</summary><ul>{rangeErrors.map(error=><li key={error}>{error}</li>)}</ul></details>}
         {savedStrategy&&<CrossoverHistory key={JSON.stringify([savedStrategy.id,savedStrategy.revision,historyRange])} busy={busy} user={user} strategy={savedStrategy} range={historyRange} clearRange={()=>setHistoryRange(null)} recipient={recipient}/>}
-        <section className={`surface ${c.history}`}><div className={s.resultHead}><div><h2>Saved session history</h2><p>Recent sessions are retained for later review. Each rule version has its own history.</p></div></div>
+        <details className={`surface ${c.fold}`}><summary>Saved session history</summary><div className={s.resultHead}><div><p>Recent sessions are retained for later review. Each rule version has its own history.</p></div></div>
           {history.isError?<State error>{history.error.message}</State>:!selected?<State>Select or save a strategy to see its history.</State>:!history.data?.length?<State>No saved scans yet. Run the strategy to capture recent sessions.</State>:<div className="table-scroll"><table><thead><tr><th>Session</th><th>Matches</th><th>Rule version</th><th>Email</th><th>View</th></tr></thead><tbody>{history.data.map(h=><tr key={h.asof+h.revision}><td>{h.asof}</td><td>{h.matches}</td><td><span title={h.revision}>{h.revision.slice(0,8)}</span></td><td>{h.email_error?<span title={h.email_error}>Failed · retry available</span>:h.emailed_at?'Sent':'Not sent'}</td><td><Button variant="ghost" disabled={busy} onClick={()=>load.mutate(h)}>View scan</Button></td></tr>)}</tbody></table></div>}
-        </section>
-        <p className={s.note}>Signals use completed trading sessions and the stored daily prices. Missing history never counts as an observed crossover. Buy and Extreme Buy are strategy labels for research.</p>
+        </details>
+        <details className={`surface ${c.fold}`}><summary>Scan summary</summary>
+          <div className={s.stats}><div><span>Completed price session</span><strong>{displayed?.asof??"—"}</strong></div><div><span>{label(displayed?.direction??draft.direction)} signals</span><strong>{displayed?.rows.filter(r=>r.signal===(displayed?.direction??draft.direction)).length??0}</strong></div><div><span>Extreme {label(displayed?.direction??draft.direction)} signals</span><strong>{displayed?.rows.filter(r=>r.signal===`extreme_${displayed?.direction??draft.direction}`).length??0}</strong></div></div>
+        <p className={s.note}>Signals use completed trading sessions and the stored daily prices. Missing history never counts as an observed crossover. Signals are strategy labels for research.</p>
+        </details>
       </section>
     </div>
   </>;

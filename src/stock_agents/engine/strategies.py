@@ -33,8 +33,10 @@ class StrategyConfig(BaseModel):
     signal_mode: Literal["either", "both_with_today"] = "either"
     top_combined: int | None = Field(None, ge=1, le=500)
 
+    direction: Literal["buy", "sell"] = "buy"
+
     def fingerprint(self):
-        return sha256(self.model_dump_json().encode()).hexdigest()
+        return sha256(self.model_dump_json(exclude={"direction"} if self.direction == "buy" else set()).encode()).hexdigest()
 
 
 def through(history: History, day) -> History:
@@ -114,12 +116,16 @@ def evaluate_strategy(history: History, config: StrategyConfig, *, ranking=None)
         history = replace(history, members=history.members[history.members.isin(ranked)])
     result = evaluate(history, q)
     result.update(ranking or {})
+    result["direction"] = config.direction
     if not result["asof"]:
         return {**result, "events": [], "rows": []}
     close = history.close
     ema_diff = ema(close, q.ema_fast) - ema(close, q.ema_slow)
     macd = ema(close, q.macd_fast) - ema(close, q.macd_slow)
     macd_diff = macd - ema(macd, q.macd_signal)
+    if config.direction == "sell":
+        ema_diff = -ema_diff
+        macd_diff = -macd_diff
     count = max(config.ema_lookback, config.macd_lookback, config.combined_lookback)
     ema_events, macd_events = crossovers(ema_diff, count), crossovers(macd_diff, count)
     dates = close.index
@@ -159,8 +165,8 @@ def evaluate_strategy(history: History, config: StrategyConfig, *, ranking=None)
                 {
                     "ema_crossover_date": ed[-1] if ed else None,
                     "macd_crossover_date": md[-1] if md else None,
-                    "ema_buy": eb,
-                    "macd_buy": mb,
+                    f"ema_{config.direction}": eb,
+                    f"macd_{config.direction}": mb,
                     "crossed_today": crossed_today,
                 }
             )
@@ -168,9 +174,9 @@ def evaluate_strategy(history: History, config: StrategyConfig, *, ranking=None)
             rows.append(
                 {
                     **row,
-                    "signal": "extreme_buy" if extreme else "buy",
-                    "ema_buy": eb,
-                    "macd_buy": mb,
+                    "signal": f"extreme_{config.direction}" if extreme else config.direction,
+                    f"ema_{config.direction}": eb,
+                    f"macd_{config.direction}": mb,
                     "ema_dates": ed,
                     "macd_dates": md,
                     "ema_crossover_date": ed[-1] if ed else None,
@@ -183,7 +189,7 @@ def evaluate_strategy(history: History, config: StrategyConfig, *, ranking=None)
                     },
                 }
             )
-    rows.sort(key=lambda r: (r["signal"] != "extreme_buy", r.get("combined_rank", 0), r["ticker"]))
+    rows.sort(key=lambda r: (not r["signal"].startswith("extreme_"), r.get("combined_rank", 0), r["ticker"]))
     return {**result, "rows": rows, "events": events}
 
 
@@ -227,7 +233,7 @@ def capture(conn, strategy, history: History, *, now=None):
     )
     if batch and strategy["portfolio_id"]:
         for row in batch["result"]["rows"]:
-            if strategy["portfolio_signal"] == "extreme_buy" and row["signal"] != "extreme_buy":
+            if strategy["portfolio_signal"] == "extreme_buy" and not row["signal"].startswith("extreme_"):
                 continue
             conn.execute(
                 """INSERT INTO strategy_candidates
@@ -251,23 +257,25 @@ def strategy_message(strategy, batch, recipient):
     rows = batch["result"]["rows"]
     config = StrategyConfig.model_validate(strategy["config"])
     q = config.screen
-    extreme = [r for r in rows if r["signal"] == "extreme_buy"]
-    buys = [r for r in rows if r["signal"] == "buy"]
+    side = config.direction.title()
+    position = "above" if config.direction == "buy" else "below"
+    extreme = [r for r in rows if r["signal"] == f"extreme_{config.direction}"]
+    buys = [r for r in rows if r["signal"] == config.direction]
     message = EmailMessage()
     message["To"] = recipient
     title = " ".join(strategy["name"].splitlines())
     message["Subject"] = (
-        f"QUANTORA — {title} — {batch['asof']} — {len(buys)} Buy / {len(extreme)} Extreme Buy"
+        f"QUANTORA — {title} — {batch['asof']} — {len(buys)} {side} / {len(extreme)} Extreme {side}"
     )
     description = (
         f"EMA {q.ema_fast}/{q.ema_slow}: crossover within {config.ema_lookback} trading sessions. "
         f"MACD {q.macd_fast}/{q.macd_slow}, signal {q.macd_signal}: crossover within {config.macd_lookback} sessions. "
-        f"Extreme Buy: both crossovers within {config.combined_lookback} sessions; dates may differ."
+        f"Extreme {side}: both crossovers within {config.combined_lookback} sessions; dates may differ."
     )
     if config.signal_mode == "both_with_today":
         description = (
             f"Both EMA {q.ema_fast}/{q.ema_slow} and MACD {q.macd_fast}/{q.macd_slow}/{q.macd_signal} "
-            f"must have bullish crossovers. EMA window: {config.ema_lookback} sessions; "
+            f"must have {'bullish' if config.direction == 'buy' else 'bearish'} crossovers. EMA window: {config.ema_lookback} sessions; "
             f"MACD window: {config.macd_lookback} sessions. At least one crossover must occur on this session."
         )
     if config.top_combined is not None:
@@ -277,7 +285,7 @@ def strategy_message(strategy, batch, recipient):
         )
     lines = [
         f"{title} · completed session {batch['asof']}",
-        f"{len(buys)} Buy companies | {len(extreme)} Extreme Buy companies",
+        f"{len(buys)} {side} companies | {len(extreme)} Extreme {side} companies",
         description,
         "Windows include the latest completed session and use stored daily prices.",
         "",
@@ -286,11 +294,11 @@ def strategy_message(strategy, batch, recipient):
         "<html><body style='font-family:Arial,sans-serif;color:#172d29'>",
         f"<h1>QUANTORA strategy signals</h1><h2>{escape(title)}</h2>",
         f"<p>Completed session: <strong>{batch['asof']}</strong><br>"
-        f"{len(buys)} Buy companies · {len(extreme)} Extreme Buy companies</p>",
+        f"{len(buys)} {side} companies · {len(extreme)} Extreme {side} companies</p>",
         f"<p>{escape(description)}</p>",
         "<p>Windows include the latest completed session and use stored daily prices.</p>",
     ]
-    for label, group in (("Extreme Buy", extreme), ("Buy", buys)):
+    for label, group in ((f"Extreme {side}", extreme), (side, buys)):
         lines.extend(
             [
                 f"{label.upper()} ({len(group)})",
@@ -322,14 +330,14 @@ def strategy_message(strategy, batch, recipient):
     note = (
         "Every listed company has both crossovers within their individual windows and at least one crossover on this session."
         if config.signal_mode == "both_with_today"
-        else "Dates show the most recent observed crossover in the retained window; a date may fall outside that indicator's individual Buy window. Extreme Buy uses its own combined window."
+        else f"Dates show the most recent observed crossover in the retained window; a date may fall outside that indicator's individual {side} window. Extreme {side} uses its own combined window."
     )
     lines.extend(
         [
             note,
-            "Indicators must still be above their comparison line."
+            f"Indicators must still be {position} their comparison line."
             if config.require_above
-            else "Remaining above is not required.",
+            else f"Remaining {position} is not required.",
         ]
     )
     lines.extend(

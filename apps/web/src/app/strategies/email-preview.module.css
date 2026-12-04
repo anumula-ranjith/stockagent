@@ -1,0 +1,11 @@
+dialog.dialog { width:min(640px,calc(100vw - 24px)); max-height:90dvh; overflow:auto; }
+.frame { display:block; width:100%; height:clamp(180px,38dvh,400px); border:0; border-radius:12px; background:#f2f6f4; }
+.review { display:flex; align-items:center; gap:10px; font-size:14px; cursor:pointer; }
+.review input { width:16px; height:16px; flex:none; }
+.signals { min-width:0; margin:10px 0; padding:0; border:0; }
+.signals legend { margin-bottom:6px; font-size:13px; }
+.signals > div { display:flex; flex-wrap:wrap; gap:6px; max-height:150px; overflow:auto; padding:3px; }
+.signals label { display:inline-flex; align-items:center; gap:7px; padding:7px 10px; border-radius:8px; background:var(--panel); cursor:pointer; font-size:13px; }
+.signals label:has(:checked) { background:var(--accent-soft); }
+.signals input { width:16px; height:16px; margin:0; }
+.signals time { color:var(--muted); font-size:12px; }

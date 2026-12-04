@@ -15,14 +15,16 @@ def selected_signals_message(name, matches, recipient):
     for day, row in matches:
         company = row.get("company_name") or row["ticker"]
         ticker = row["ticker"]
-        extreme = row["signal"] == "extreme_buy"
-        label = "Extreme Buy" if extreme else "Buy"
+        extreme = row["signal"].startswith("extreme_")
+        label = row["signal"].replace("_", " ").title()
         ema = str(row.get("ema_crossover_date") or "—")
         macd = str(row.get("macd_crossover_date") or "—")
         session = day.isoformat()
         text.extend(["", f"{company} ({ticker}) — {label}", f"Session: {session}",
                      f"EMA crossover: {ema}    MACD crossover: {macd}"])
         badge = "#d7f3e8" if extreme else "#e6effb"
+        if row["signal"].endswith("sell"):
+            badge = "#fae0e4" if extreme else "#f9ebe6"
         cards.append(f"""
           <tr><td style="padding:18px 0;border-top:1px solid #dee7e4">
             <div style="font-size:12px;color:#526761">Session &middot; {session}</div>

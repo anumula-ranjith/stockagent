@@ -633,3 +633,17 @@ def test_daily_recipients_receive_only_new_rows_and_continue_after_failure(monke
     conn.execute.return_value.scalar.return_value = batch["result"]
     assert notify() == "no_new_matches"
     assert send.call_count == 4
+
+def test_sell_scan_mirrors_buy_windows_and_keeps_raw_prices():
+    from dataclasses import replace
+
+    h = prices()
+    mirrored = 200 - h.close
+    bearish = replace(h, close=mirrored, raw=mirrored, high=mirrored * 1.02, low=mirrored * .98)
+    result = evaluate_strategy(bearish, rules(direction="sell"))
+    row = next(r for r in result["rows"] if r["ticker"] == "CROSS")
+    assert row["signal"] == "extreme_sell" and row["ema_sell"] and row["macd_sell"]
+    assert row["ema_crossover_date"] == "2026-03-06"
+    assert row["macd_crossover_date"] == "2026-03-04"
+    assert row["close"] == mirrored["CROSS"].iloc[-1]
+    assert all(r["ticker"] != "CROSS" for r in evaluate_strategy(bearish, rules())["rows"])
