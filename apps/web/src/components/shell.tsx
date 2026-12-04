@@ -15,7 +15,7 @@ import { Button } from "./ui/button";
 
 const ClerkSignOut = dynamic(() => import("./clerk-sign-out"), { ssr: false });
 const links = [
-  ["/", "Home"], ["/dashboard", "Dashboard"], ["/stocks", "Stocks"], ["/datadaily/screener", "Screener"],
+  ["/", "Home"], ["/dashboard", "Dashboard"], ["/stocks", "Stocks"],
   ["/strategies", "Strategies"], ["/portfolio", "Portfolio"], ["/watchlist", "Watchlist"], ["/news", "News"],
 ] as const;
 

@@ -5,7 +5,7 @@ import {Header,Footer} from "./shell";
 import {MarketSelect} from "./market-select";
 import {AssistantWidget} from "./assistant-widget";
 
-const pages=[["/us","Dashboard"],["/us/stocks","Stocks"],["/us/screener","Screener"],["/us/watchlist","Watchlist"],["/us/news","News"]];
+const pages=[["/us","Dashboard"],["/us/stocks","Stocks"],["/us/watchlist","Watchlist"],["/us/news","News"]];
 export function MarketHeader(){
   const path=usePathname();
   const us=path==="/us" || path.startsWith("/us/");
