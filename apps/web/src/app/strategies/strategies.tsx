@@ -253,14 +253,14 @@ function DailyAlertEditor({initial, busy, save}:{initial:string[]; busy:boolean;
 
 function StrategyWorkspace({user}:{user:string}) {
   const client=useQueryClient();
-  const [selected,setSelected]=useState("");
+  const [selection,setSelected]=useState<string|null>(null);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const settingsForm=useRef<HTMLFormElement>(null);
   const [scanDate,setScanDate]=useState("");
   const [toDate,setToDate]=useState("");
   const [historyRange,setHistoryRange]=useState<ScanRange|null>(null);
   const [rangeErrors,setRangeErrors]=useState<string[]>([]);
-  const [draft,setDraft]=useState<StrategyDraft>(newStrategy);
+  const [editedDraft,setDraft]=useState<StrategyDraft|null>(null);
   const [result,setResult]=useState<StrategyResult|null>(null);
   const [batchRevision,setBatchRevision]=useState<string|null>(null);
   const [source,setSource]=useState("");
@@ -270,10 +270,13 @@ function StrategyWorkspace({user}:{user:string}) {
     strategies: response.strategies.filter(row =>
       row.name === "Crossover Buy Signal" || row.name === "Crossover Sell Signal"),
   })});
+  const defaultBuy=strategies.data?.strategies.find(row=>row.name==="Crossover Buy Signal");
+  const selected=selection??defaultBuy?.id??"";
+  const savedStrategy=strategies.data?.strategies.find(row=>row.id===selected);
+  const draft=editedDraft??(savedStrategy?strategyDraft(savedStrategy):newStrategy());
   const options=useQuery({queryKey:["strategy-options",user],queryFn:({signal})=>api<StrategyResult>("/strategies/preview",{method:"POST",signal,body:JSON.stringify(strategyBody(newStrategy()).config)})});
   const history=useQuery({queryKey:["strategy-history",user,selected],enabled:!!selected,
     queryFn:({signal})=>api<StrategyHistory[]>(`/strategies/${selected}/history`,{signal})});
-  const savedStrategy=strategies.data?.strategies.find(row=>row.id===selected);
   const latestScan=useQuery({
     queryKey:["strategy-latest",user,selected,savedStrategy?.revision],
     enabled:!!savedStrategy && result===null,
@@ -331,13 +334,13 @@ function StrategyWorkspace({user}:{user:string}) {
   const dailyRecipients=useMutation({
     mutationFn:(recipients:string[])=>api<SavedRecipients>(`/strategies/${selected}/daily-alert-recipients`,{method:"PUT",body:JSON.stringify({recipients})}),
     onSuccess:saved=>{
-      setDraft(current=>({...current,email_enabled:saved.email_enabled}));
+      setDraft(current=>({...current??draft,email_enabled:saved.email_enabled}));
       client.setQueryData<typeof strategies.data>(["strategies",user],data=>data&&({...data,strategies:data.strategies.map(row=>
         row.id===selected ? {...row,email_enabled:saved.email_enabled,daily_email_recipients:saved.recipients} : row)}));
     },
   });
   const busy=rangeRun.isPending||preview.isPending||save.isPending||run.isPending||load.isPending||dailyRecipients.isPending;
-  const set=(patch:Partial<StrategyDraft>)=>{setDraft(d=>({...d,...patch}));setMessage("");};
+  const set=(patch:Partial<StrategyDraft>)=>{setDraft(current=>({...current??draft,...patch}));setMessage("");};
   function choose(id:string){setHistoryRange(null);setRangeErrors([]);setSelected(id);const saved=strategies.data?.strategies.find(s=>s.id===id);setDraft(saved?strategyDraft(saved):newStrategy());setResult(null);setBatchRevision(null);setSource("");setMessage("");}
   function submit(e:FormEvent){e.preventDefault();if(draft.screen.ema_fast>=draft.screen.ema_slow||draft.screen.macd_fast>=draft.screen.macd_slow){setMessage("Each fast period must be shorter than its slow period.");return;}save.mutate();}
   const recipient=savedStrategy?.email_recipient||strategies.data?.email_recipient||"";
