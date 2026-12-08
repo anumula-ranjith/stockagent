@@ -31,6 +31,7 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    ".next-admin-actions/types/**/*.ts",
     ".next-admin-verified/types/**/*.ts",
     ".next-admin/types/**/*.ts",
     ".next-agent-cards/types/**/*.ts",
@@ -110,8 +111,7 @@
     ".next-watch-fields/types/**/*.ts",
     ".next-workspace-tables/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts",
-    ".next-admin-actions/types/**/*.ts"
+    "next-env.d.ts"
   ],
   "exclude": [
     "node_modules"
