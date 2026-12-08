@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { StockReturnLink } from "@/components/stock-return-link";
+import "./dossier.css";
 import { StockDetail } from "./detail";
 import { stockContext, type StockQuery } from "@/lib/stock-context";
 
@@ -17,8 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function TickerPage({ params, searchParams }: Props) {
   const ticker = listingSymbol((await params).ticker);
   const context = stockContext(await searchParams);
-  return <div className="shell workspace">
-    <StockReturnLink/>
+  return <div className="dossier">
     <StockDetail key={ticker} ticker={ticker} {...context}/>
   </div>;
 }

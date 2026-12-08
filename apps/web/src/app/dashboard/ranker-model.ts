@@ -36,7 +36,7 @@ export const defaults = {
 };
 export type Settings = typeof defaults;
 export type Snapshot = {
-  asof:string; price_date:string|null; universe:number; coverage:Record<string,number>;
+  asof:string; price_date:string|null; provisional?:boolean; universe:number; coverage:Record<string,number>;
   rows:Record<string,{ticker:string;sector:string;values:Record<string,number>}>;
   books:Record<Exclude<Tab,"portfolio">,{longs:string[];shorts:string[]}>;
   heat:{sector:string;value:number}[];

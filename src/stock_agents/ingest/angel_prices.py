@@ -165,4 +165,8 @@ def refresh_angel_prices(conn: Connection, trade_date: date, *, progress=None) -
                 }
             )
         result["rows"] = rows
+    if conn.dialect.name == "postgresql":
+        from stock_agents.storage.provisional import publish
+        result["provisional_published"] = publish(conn, trade_date, members, bars)
+        result["capture_complete"] = len(bars) == len(members)
     return result

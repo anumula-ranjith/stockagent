@@ -1,4 +1,8 @@
 "use client";
+import {FundamentalMetrics} from "@/components/fundamental-metrics";
+import {StockIndicators} from "../stocks/[ticker]/stock-indicators";
+import {ChartColumn, CircleDollarSign, TrendingUp} from "lucide-react";
+import { CompanyDescription } from "@/components/company-description";
 import {useState} from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -27,7 +31,10 @@ function FollowButton({ticker,follow}:{ticker:string;follow:Follow}){
 }
 function News({ticker}:{ticker?:string}){
   const q=useQuery({queryKey:["us-news",ticker],queryFn:({signal})=>api<Article[]>(ticker?"/us/stock/"+ticker+"/news":"/us/news",{signal}),staleTime:600000});
-  return <section className="surface"><div className="surface-top"><h2 className="section-title">{ticker?ticker+" headlines":"S&P 500 ETF headlines"}</h2><small>EODHD · {ticker??"SPY"}</small></div>
+  if (ticker && q.data?.length) return <section><h2>Latest news</h2><ul className="newsCards">{q.data.map((item,i)=><li className="card storyCard" key={item.url+i}>
+    <span className="publisherIcon">US</span><div><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a><small>{et.format(new Date(item.date))}</small></div>
+  </li>)}</ul></section>;
+  return <section className="surface"><div className="surface-top"><h2 className="section-title">{ticker?ticker+" headlines":"S&P 500 ETF headlines"}</h2><small>{ticker??"EODHD · SPY"}</small></div>
     {q.isError?<State error>{q.error.message}</State>:!q.data?<State>Loading headlines…</State>:!q.data.length?<State>No recent headlines.</State>:
       <ul className="us-news">{q.data.map((item,i)=><li key={item.url+i}><small>{et.format(new Date(item.date))}</small><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a></li>)}</ul>}</section>;
 }
@@ -52,16 +59,78 @@ function Stock({ticker,row,follow}:{ticker:string;row?:Listing;follow:Follow}){
   const live=useUsTrades([ticker],true);
   const trade=live.prices[ticker];
   const last=q.data?.at(-1);
-  return <><div><p className="eyebrow">{row?.exchange??"US equity"} · USD</p><h1>{ticker}</h1><p>{row?.name}</p></div>
-    <section className="surface"><div className="surface-top"><div><h2 className="section-title">Price history</h2><small>EODHD daily candles · {last?.date??"Loading"}</small></div>
+  const highlights = useQuery({
+    queryKey: ["us-highlights", ticker],
+    queryFn: ({signal}) => api<Record<string, number | null>>("/us/stock/"+ticker+"/highlights", {signal}),
+    staleTime: 900000,
+  });
+  const metrics = highlights.data;
+  const money = (value?: number | null) => value == null ? "—" : usd.format(value);
+  const pct = (value?: number | null) => value == null ? "—" : fmt(value * 100) + "%";
+  const compact = (value?: number | null) => value == null ? "—" : new Intl.NumberFormat("en-US", {style:"currency", currency:"USD", notation:"compact"}).format(value);
+  const close = last?.close ?? row?.close;
+  const previous = q.data?.at(-2)?.close;
+  const yearBars=(q.data??[]).slice(-250);
+  const highs=yearBars.flatMap(bar=>bar.high==null?[]:[bar.high]);
+  const lows=yearBars.flatMap(bar=>bar.low==null?[]:[bar.low]);
+  const high=highs.length===250?Math.max(...highs):null;
+  const low=lows.length===250?Math.min(...lows):null;
+  const position=close!=null && high!=null && low!=null && high>low ? Math.max(0,Math.min(100,100*(close-low)/(high-low))):null;
+  const sections = [["overview","Overview"],["prices","Price history"],["agents","Agent readings"],["history","Score history"],["indicators","Technical indicators"],["fundamentals","Fundamentals"],["company","Company"],["news","News"],["derivatives","Derivatives"]];
+  const [active,setActive] = useState("overview");
+  return <div className="dossierBody">
+    <header className="hero card"><div className="heroTools"><StockReturnLink fallback="/us/stocks"/></div>
+      <div className="hero-row"><div className="co"><span className="co-logo">{ticker.slice(0,2)}</span><div>
+        <h1>{row?.name || ticker}</h1><div className="chips"><span className="chip primaryChip">{row?.exchange || "US"} · {ticker}</span>
+        <span className="chip">USD</span>{row?.kind && <span className="chip">{row.kind}</span>}</div></div></div>
+        <div className="price"><div className="price-v">{money(trade?.price ?? close)}</div>
+        <div className="price-s">{trade ? "Latest IEX trade · " + et.format(new Date(trade.time)) :  "Market close · " + (last?.date ?? row?.date ?? "Unavailable")}</div>
+        <small>{live.mode}</small><div className="financialSource">EODHD · Daily candles{last?.date ? " through "+last.date : ""} and fundamentals</div></div></div>
+      <div className="hero-stats">{[["Open",money(last?.open)],["Session high",money(last?.high)],["Session low",money(last?.low)],["Previous close",money(previous)],["Volume",fmt(last?.volume,0)]].map(([label,value])=>
+        <div key={label} className="hs"><div className="l">{label}</div><div className="v">{value}</div></div>)}
+        <div className="hero-actions"><FollowButton ticker={ticker} follow={follow}/></div></div></header>
+    <section className="surface" id="prices"><div className="surface-top"><div><h2 className="section-title">Price history</h2><small>Daily candles</small></div>
       <div className="us-tabs">{[[90,"3M"],[365,"1Y"],[1096,"3Y"]].map(([n,l])=><button key={n} aria-pressed={days===n} onClick={()=>setDays(Number(n))}>{l}</button>)}</div></div>
       <div className="chart-pad">{q.isError?<State error>{q.error.message}</State>:q.data?<Chart currency="USD" prices={q.data} periods={periods} rules={standardRules} days={days}/>:<State>Loading US daily candles…</State>}</div>
-      <div className="us-toolbar">{(["ema_fast","ema_slow","macd_fast","macd_slow","macd_signal"] as const).map(k=><label key={k} className="field">{k.replace("_"," ").toUpperCase()}<input type="number" min={1} max={250} value={periods[k]} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=1&&n<=250)setPeriods({...periods,[k]:n});}}/></label>)}</div>
+      <details className="us-chart-settings"><summary>Chart periods</summary><div className="us-toolbar">
+        {(["ema_fast","ema_slow","macd_fast","macd_slow","macd_signal"] as const).map(key => {
+          const limits = {
+            ema_fast:[1,periods.ema_slow-1], ema_slow:[periods.ema_fast+1,200],
+            macd_fast:[1,periods.macd_slow-1], macd_slow:[periods.macd_fast+1,200], macd_signal:[1,100],
+          }[key];
+          return <label key={key} className="field">{key.replace("_"," ").toUpperCase()}
+            <input type="number" min={limits[0]} max={limits[1]} key={periods[key]} defaultValue={periods[key]} onBlur={e=>{
+              const n=e.target.valueAsNumber;
+              if (Number.isInteger(n) && n>=limits[0] && n<=limits[1]) setPeriods({...periods,[key]:n});
+              else { e.target.reportValidity(); e.target.value=String(periods[key]); }
+            }}/></label>;
+        })}
+      </div></details>
     </section>
-    <div className="surface surface-top"><div><h2 className="section-title">Latest IEX trade · {trade?usd.format(trade.price):"—"}</h2><small>{trade?et.format(new Date(trade.time))+" · ":""}{live.mode}</small></div><FollowButton ticker={ticker} follow={follow}/></div>
-    <div className="metrics">{[["Last close",last?.close==null?"—":usd.format(last.close)],["Volume",fmt(last?.volume,0)],["Below 250-session high",row?.below==null?"—":fmt(row.below)+"%"],["Above 250-session low",row?.above==null?"—":fmt(row.above)+"%"]].map(([k,v])=><div className="metric" key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
+    <nav className="sectionNav" aria-label="Stock sections">{sections.map(([id,label])=><a key={id} href={"#"+id} onClick={()=>setActive(id)} aria-current={active===id?"location":undefined}>{label}</a>)}</nav>
+    <div className="kpis" id="overview">{[
+      {label:"Market cap",value:compact(metrics?.MarketCapitalization ?? row?.cap),icon:<ChartColumn size={17}/>,tone:"b"},
+      {label:"Earnings per share",value:money(metrics?.EarningsShare),icon:<TrendingUp size={17}/>,tone:"r"},
+      {label:"Dividend yield",value:pct(metrics?.DividendYield),icon:<CircleDollarSign size={17}/>,tone:"g"},
+    ].map(item=><div key={item.label} className="card kpi"><span className={"icon "+item.tone}>{item.icon}</span><div><div className="l">{item.label}</div><div className="v">{item.value}</div></div></div>)}
+    <div className="card kpi rangeKpi"><div className="rangeHeader"><span className="l">250-session range</span>
+      {close!=null && high!=null && high>0 && <b>{fmt(100*(1-close/high))}% below high</b>}</div>
+      <div className="range-track">{position!=null && <i className="range-dot" style={{left:position+"%"}}/>}</div>
+      <div className="range-ends"><span>{money(low)}</span><span>{money(high)}</span></div></div></div>
+    <UsAgentReadings ticker={ticker} composite/>
     <UsAgentReadings ticker={ticker}/>
-    <Options ticker={ticker}/><News ticker={ticker}/></>;
+    <div id="indicators"><StockIndicators ticker={ticker} periods={periods} market="us"/></div>
+    <section id="fundamentals"><h2>Fundamentals</h2>{highlights.isError ? <State error>{highlights.error.message}</State> :
+      <FundamentalMetrics metrics={[
+        {label:"P/E ratio",value:fmt(metrics?.PERatio),group:"Valuation"},
+        {label:"Revenue (TTM)",value:compact(metrics?.RevenueTTM),group:"Growth"},
+        {label:"Profit margin",value:pct(metrics?.ProfitMargin),group:"Profitability"},
+        {label:"Return on equity",value:pct(metrics?.ReturnOnEquityTTM),group:"Profitability"},
+      ]}/>}</section>
+
+    <div id="company" className="card reportBlock"><CompanyDescription ticker={ticker} market="us"/></div>
+    <div id="news"><News ticker={ticker}/></div><div id="derivatives"><Options ticker={ticker}/></div>
+  </div>;
 }
 function Directory({rows,page,follow}:{rows:Listing[];page:string;follow:Follow}){
   const [search,setSearch]=useState(""),[exchange,setExchange]=useState(""),[kind,setKind]=useState(""),[high,setHigh]=useState(""),[low,setLow]=useState(""),[offset,setOffset]=useState(0);
@@ -96,7 +165,7 @@ export function UsWorkspace({page,ticker}:{page:string;ticker?:string}){
   const change=useMutation({mutationFn:(t:string)=>api("/us/watchlist/"+t,{method:saved.data?.includes(t)?"DELETE":"PUT"}),onSuccess:()=>client.invalidateQueries({queryKey:["us-watch",id]})});
   const follow={saved:saved.data??[],toggle:change.mutate,busy:change.isPending||!saved.data};
   const path=ticker?"/us/stocks/"+ticker:page==="dashboard"?"/us":"/us/"+page;
-  return <div className="shell workspace us-board">{ticker ? <StockReturnLink fallback="/us/stocks"/> : <div><p className="eyebrow">United States · Equities</p><h1>{labels[page]}</h1></div>}
+  return <div className={ticker ? "dossier" : "shell workspace us-board"}>{ticker ? null : <div><p className="eyebrow">United States · Equities</p><h1>{labels[page]}</h1></div>}
   {session.isPending?<State>Checking account…</State>:!id?<SignInNotice next={path}>Sign in to view US market data.</SignInNotice>:<>
   {(change.isError||saved.isError)&&<State error>{change.error?.message??saved.error?.message}</State>}
   {ticker?<Stock key={ticker} ticker={ticker} row={market.data?.find(r=>r.ticker===ticker)} follow={follow}/>:page==="news"?<News/>:

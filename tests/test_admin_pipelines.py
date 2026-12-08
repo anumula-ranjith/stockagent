@@ -122,7 +122,8 @@ def test_partial_and_cooperative_cancel(auth_database, monkeypatch):
     monkeypatch.setattr(pipeline_stages, "run_stage", lambda name, day: {"status": "partial" if name == "news" else "ok"})
     pipelines.execute(run["id"])
     with auth_database.connect() as conn:
-        assert conn.scalar(select(PipelineRun.status).where(PipelineRun.id == run["id"])) == "partial"
+        assert conn.scalar(select(PipelineRun.status).where(PipelineRun.id == run["id"])) == "retrying"
+    pipelines.set_run(run["id"], status="failed")
     run = pipelines.submit("validate", pipelines.latest_session(), "cancel-during-stage")
     calls = []
     def cancel_during(name, day):
@@ -218,3 +219,55 @@ def test_admin_api_permissions_validation_and_controls(auth_database, monkeypatc
         user.is_admin = False
         assert client.get("/admin/users").status_code == 403
         assert client.post("/admin/runs", json=bad).status_code == 403
+
+
+@pytest.mark.parametrize("outcome", ["partial", "warning", "skipped", "failed", "unknown"])
+def test_incomplete_stage_blocks_publication_and_retries(auth_database, monkeypatch, outcome):
+    run = pipelines.submit("news", pipelines.latest_session(), "strict-"+outcome)
+    calls=[]
+    def stage(name, day):
+        calls.append(name)
+        return {"status":outcome if name=="news" else "ok", "failures_count":1 if name=="news" else 0}
+    monkeypatch.setattr(pipeline_stages,"run_stage",stage)
+    pipelines.execute(run["id"])
+    assert calls==["preflight","news"]
+    with auth_database.connect() as conn:
+        row=conn.execute(select(PipelineRun.__table__).where(PipelineRun.id==run["id"])).mappings().one()
+        assert row['status']=='retrying' and row['stages'][-1]['result']['status']==outcome
+    monkeypatch.setattr(pipeline_stages,"run_stage",lambda name,day:calls.append(name) or {"status":"ok"})
+    pipelines.set_run(run["id"],next_attempt_at=None)
+    pipelines.execute(run["id"])
+    assert calls==["preflight","news","news","sentiment","publish"]
+    with auth_database.connect() as conn:
+        assert conn.scalar(select(PipelineRun.status).where(PipelineRun.id==run['id']))=='success'
+
+
+def test_false_success_counts_rejected():
+    for result in ({"status":"ok","failures_count":1},{"status":"ok","missing":["A"]},{"status":"failed"}):
+        with pytest.raises(pipelines.IncompleteStage):pipelines.require_complete(result)
+
+def test_quota_wait_does_not_exhaust_execution_budget(auth_database, monkeypatch):
+    from datetime import UTC
+    run=pipelines.submit('news',pipelines.latest_session(),'quota')
+    def stage(name, day):
+        return {'status':'awaiting_quota','retry_at':(datetime.now(UTC)+timedelta(hours=1)).isoformat()} if name=='news' else {'status':'ok'}
+    monkeypatch.setattr(pipeline_stages,'run_stage',stage)
+    for _ in range(4):
+        pipelines.set_run(run['id'],next_attempt_at=None)
+        pipelines.execute(run['id'])
+    with auth_database.connect() as conn:
+        row=conn.execute(select(PipelineRun.__table__)).mappings().one()
+        assert row['status']=='retrying' and row['attempt']==0
+
+
+def test_coverage_prefers_adjusted_exchange_close(auth_database):
+    from sqlalchemy import text
+    day=pipelines.latest_session()
+    with auth_database.begin() as conn:
+        conn.execute(text("INSERT INTO symbology(ticker,active) VALUES ('COVERAGE',true)"))
+        conn.execute(text("INSERT INTO index_membership(ticker,index_code,joined_on,known_on) VALUES ('COVERAGE','NIFTY500',:d,:d)"),{'d':day})
+        conn.execute(text("INSERT INTO classification(ticker,sector,industry,effective_date,known_date,source) VALUES ('COVERAGE','Services','Services',:d,:d,'nse_indices')"),{'d':day})
+        for source,adj in [('angel_one',None),('nse_bhavcopy',100)]:
+            conn.execute(Base.metadata.tables['prices_daily'].insert().values(ticker='COVERAGE',date=day,known_date=day,source=source,close=100,volume=1000,adj_close=adj))
+    result=pipeline_stages.coverage(day)
+    assert result['adjusted']==1 and result['status']=='ok'

@@ -3,7 +3,14 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+import json
+from pathlib import Path
+from stock_agents.common.config import load_settings
+from functools import lru_cache
 from typing import Literal
+
+import requests
+from stock_agents.sources.eodhd import EODHDClient
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException
@@ -213,6 +220,36 @@ def load_profile(db, ticker: str, today: date) -> Profile:
         return [found[key] for key in METRICS if key in found]
 
     fundamentals = metrics("fundamentals_pit")
+    if quote:
+        # Use every ex-date in the trailing year, independently of the five-row UI preview.
+        # Mixing pre- and post-split cash amounts requires a verified share basis.
+        events = db.execute(
+            """SELECT DISTINCT ON (ex_date,action_type) ex_date,action_type,value,source
+            FROM corporate_actions WHERE ticker=? AND ex_date<=?
+            AND ex_date>(CAST(? AS date)-INTERVAL '1 year') AND known_date<=?
+            AND source IN ('nse','eodhd') AND action_type IN ('dividend','split','bonus','demerger')
+            ORDER BY ex_date,action_type,(source='nse') DESC,known_date DESC""",
+            [ticker, quote.date, quote.date, today],
+        ).all()
+        cash = [(d, number(v), src) for d, k, v, src in events if k == "dividend"]
+        # EODHD stores its split-adjusted dividend "value". NSE cash is on the ex-date basis.
+        basis_changed = any(
+            change_day > cash_day and (kind == "demerger" or (kind in {"split", "bonus"} and src != "eodhd"))
+            for change_day, kind, _, _ in events for cash_day, _, src in cash
+        )
+        if cash and not basis_changed and all(v is not None and v > 0 for _, v, _ in cash):
+            paid = sum(v for _, v, _ in cash)
+            fundamentals = [m for m in fundamentals if m.key != "dividend_yield"]
+            for key, label, value, unit in (
+                ("dividend_ttm", "Cash dividends (trailing year)", paid, "INR/share"),
+                ("dividend_yield", "Dividend yield (trailing year)", paid / quote.close, "fraction"),
+            ):
+                fundamentals.append(Metric(key=key, label=label, value=value, unit=unit,
+                                           source="corporate_actions", asof=quote.date, known_on=today))
+        else:
+            for metric in fundamentals:
+                if metric.key == "dividend_yield":
+                    metric.label = "Provider dividend yield"
     analyst = metrics("estimates_pit")
     ratings = (
         db.execute(
@@ -313,3 +350,40 @@ def stock_profile(ticker: str, _user: CurrentUser) -> Profile:
         return load_profile(
             db, ticker.strip().upper(), datetime.now(ZoneInfo("Asia/Kolkata")).date()
         )
+
+
+@lru_cache(maxsize=2048)
+def _description(symbol: str, day: date) -> str | None:
+    general = EODHDClient.from_env()._get(f"/fundamentals/{symbol}", {"filter": "General"})
+    value = general.get("Description") if isinstance(general, dict) else None
+    return value.strip() or None if isinstance(value, str) else None
+
+
+@lru_cache(maxsize=2)
+def _saved_descriptions(path: Path, modified: int) -> dict:
+    return json.loads(path.read_text(encoding="utf8"))
+
+
+@router.get("/company-description/{market}/{ticker}")
+def company_description(market: Literal["india", "us"], ticker: str, _user: CurrentUser, include_source: bool = False) -> str | dict | None:
+    ticker = ticker.strip().upper()
+    if market == "us":
+        from stock_agents.api.us_market import validate
+        validate(ticker)
+        symbol = ticker + ".US"
+    else:
+        with connect(read_only=True) as db:
+            identity = db.execute("SELECT eodhd_symbol,isin FROM symbology WHERE ticker=?", [ticker]).first()
+        symbol = identity[0] if identity else None
+        path = load_settings().paths.raw_dir / "eodhd" / "company-descriptions.json"
+        if identity and path.is_file():
+            entry = _saved_descriptions(path, path.stat().st_mtime_ns).get(ticker)
+            if entry and entry["isin"] == identity[1]:
+                return entry if include_source else entry["description"]
+    if not symbol:
+        return None
+    try:
+        value = _description(symbol, date.today())
+        return {"description": value, "source": "EODHD"} if include_source and value else value
+    except (requests.RequestException, RuntimeError, ValueError):
+        raise HTTPException(503, "Company description provider unavailable") from None

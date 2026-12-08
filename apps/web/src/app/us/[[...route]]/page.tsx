@@ -1,9 +1,11 @@
-import {notFound} from "next/navigation";
+import "../../stocks/[ticker]/dossier.css";
+import {notFound, redirect} from "next/navigation";
 import {Screener} from "../../screener/screener";
 import {PageTitle} from "@/components/presentation";
 import {UsWorkspace} from "../workspace";
 
 export default async function UsPage({params}:{params:Promise<{route?:string[]}>}) {
+  if (process.env.NEXT_PUBLIC_HIDE_US_STOCKS === "true") redirect("/dashboard");
   const {route=[]}=await params;
   const [page="dashboard",ticker]=route;
   if (!["dashboard","stocks","screener","watchlist","news"].includes(page) ||

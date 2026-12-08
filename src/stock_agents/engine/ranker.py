@@ -320,6 +320,7 @@ def to_payload(raw, cfg, asof: date, price_date):
     return {
         "asof": str(asof),
         "price_date": str(price_date) if price_date else None,
+        "provisional": bool(raw.attrs.get("provisional_revision")),
         "universe": len(frame),
         "coverage": available,
         "rows": rows,

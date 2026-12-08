@@ -15,7 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from redis.exceptions import RedisError
 
 from stock_agents.api.auth import CurrentUser
-from stock_agents.common.price_basis import indicator_closes
+from stock_agents.common.price_basis import (
+    CHART_CANDLE_FILTER, CHART_CANDLE_ORDER, VALID_OHLCV_SQL, indicator_closes, verified_candle_order,
+)
 from stock_agents.common.snapshot_cache import SnapshotCache
 from stock_agents.engine.rank_universe import universe_metadata
 from stock_agents.engine.ranker_inputs import MEMBERS
@@ -80,6 +82,10 @@ class Screen(IndicatorPeriods):
 
 
 class ScreenRow(BaseModel):
+    latest_price: float | None = None
+    latest_volume: int | None = None
+    latest_trade_at: datetime | None = None
+    price_provisional: bool = False
     ema_event_fast: float | None = None
     ema_event_slow: float | None = None
     ema_previous_fast: float | None = None
@@ -115,7 +121,14 @@ class TechnicalDefinition(BaseModel):
     unit: str
 
 
+class ProvisionalCapture(BaseModel):
+    revision: str
+    trade_date: date
+    captured_at: datetime
+
+
 class ScreenResult(BaseModel):
+    provisional: ProvisionalCapture | None = None
     screen_notice: str | None = None
     technical_catalog: list[TechnicalDefinition] = Field(default_factory=list)
     export_version: str
@@ -157,7 +170,9 @@ class History:
     volume: pd.DataFrame | None = None
 
 
-def load_history(*, asof: date | None = None) -> History:
+def load_history(*, asof: date | None = None, price_known_on: date | None = None,
+                 verified_only: bool = False) -> History:
+    """Use as-of price knowledge by default; dated operational reports can include later repairs."""
     today = asof or date.today()
     with connect(read_only=True) as db:
         members = pd.Index(
@@ -178,14 +193,19 @@ def load_history(*, asof: date | None = None) -> History:
         industries = {ticker: classifications[ticker] for ticker in members if ticker in classifications}
         active = members if asof else pd.Index(
             db.execute("SELECT ticker FROM symbology WHERE active").scalars().all(), name="ticker")
+        candle_filter, candle_order = CHART_CANDLE_FILTER, CHART_CANDLE_ORDER
+        if verified_only:
+            # Retain genuine raw bars even when their adjustment is still pending.
+            candle_filter = f"{CHART_CANDLE_FILTER} AND {VALID_OHLCV_SQL}"
+            candle_order = verified_candle_order("?")
         rows = db.execute(
-            """SELECT DISTINCT ON (ticker,date) ticker,date,close,high,low,adj_close,open,
+            f"""SELECT DISTINCT ON (ticker,date) ticker,date,close,high,low,adj_close,open,
                       source,exchange_trade_at,volume
                FROM prices_daily WHERE ticker = ANY(?) AND date BETWEEN ? AND ?
-                 AND known_date <= ? AND volume > 0 AND source IN ('angel_one','eodhd','nse_bhavcopy')
-               ORDER BY ticker,date,(source='nse_bhavcopy' AND adj_close>0) DESC NULLS LAST,
-                        (source='angel_one') DESC,(adj_close IS NULL),(source='eodhd') DESC""",
-            [active.tolist(), today - timedelta(days=1100), today, today],
+                 AND known_date <= ? AND {candle_filter}
+               ORDER BY ticker,date,{candle_order}""",
+            [active.tolist(), today - timedelta(days=1100), today, price_known_on or today]
+            + ([today] if verified_only else []),
         ).all()
     data = pd.DataFrame(rows, columns=["ticker", "date", "close", "high", "low", "adj_close", "open",
                                        "source", "exchange_trade_at", "volume"])
@@ -195,7 +215,7 @@ def load_history(*, asof: date | None = None) -> History:
         frame = data.pivot(index="date", columns="ticker", values=field).reindex(columns=active)
         return frame.astype(float).where(lambda values: values.gt(0) & np.isfinite(values))
 
-    data["indicator_close"] = indicator_closes(data)
+    data["indicator_close"] = data["adj_close"] if verified_only else indicator_closes(data, chart_basis=True)
     raw, adjusted = wide("close"), wide("indicator_close")
     # Keep the screener's Nifty session calendar when including directory-only names.
     sessions = data.loc[data.ticker.isin(members), "date"].unique() if len(members) else raw.index
@@ -214,6 +234,33 @@ _history = SnapshotCache(capacity=1)
 
 def cached_history() -> History:
     return _history.get("history", load_history)
+
+
+def chart_history(history: History | None = None):
+    """Append the same validated OHLCV session as the stock chart, in adjusted units."""
+    from stock_agents.api.provisional import visible_snapshot
+    h = history if history is not None else cached_history()
+    capture = visible_snapshot()
+    if not capture or h.raw.empty:
+        return h, None
+    day = pd.Timestamp(capture["trade_date"])
+    if day <= h.raw.index[-1]:
+        return h, None
+    bars = pd.DataFrame.from_dict(capture["payload"], orient="index").reindex(h.raw.columns)
+    if not {"open", "high", "low", "price", "volume", "time"} <= set(bars):
+        return h, None
+    valid = bars[["open", "high", "low", "price", "volume"]].gt(0).all(axis=1)
+    bars = bars.where(valid)
+    factor = h.close.div(h.raw).ffill().iloc[-1].fillna(1.)
+    fields = {}
+    for name, column in (("raw", "price"), ("close", "price"), ("high", "high"),
+                         ("low", "low"), ("open", "open"), ("volume", "volume")):
+        frame = getattr(h, name)
+        if frame is not None:
+            row = bars[column] if name in ("raw", "volume") else bars[column] * factor
+            fields[name] = pd.concat([frame, row.rename(day).to_frame().T])
+    return replace(h, **fields, latest_sources=dict.fromkeys(bars.index[valid], "angel_one"),
+                   latest_trades=pd.to_datetime(bars.time.dropna(), utc=True).to_dict()), capture
 
 
 def ema(values: pd.DataFrame, span: int) -> pd.DataFrame:
@@ -413,7 +460,7 @@ def evaluate(h: History, q: Screen, *, us: bool = False) -> dict:
 class PriceUpdate(BaseModel):
     completed_at: datetime
     trade_date: date
-    method: Literal["Scheduled capture", "Manual capture", "End-of-day update"]
+    method: Literal["Scheduled capture", "Manual capture", "End-of-day update", "Validated provisional capture"]
 
 
 class MarketStatus(BaseModel):
@@ -450,6 +497,12 @@ def screen_market_status(_user: CurrentUser):
                   "Scheduled capture" if latest.run_id.startswith("angel-market-") else "Manual capture")
         update = PriceUpdate(completed_at=latest.ended_at.replace(tzinfo=UTC),
                              trade_date=date.fromisoformat(latest.run_id[-10:]), method=method)
+    from stock_agents.storage.provisional import latest as latest_provisional
+    from stock_agents.jobs.queue import sync_engine
+    provisional = latest_provisional(sync_engine())
+    if provisional and (update is None or provisional['captured_at'] > update.completed_at):
+        update = PriceUpdate(completed_at=provisional['captured_at'], trade_date=provisional['trade_date'],
+                             method="Validated provisional capture")
     capture_at = datetime.combine(today, time(15, 16), TZ)
     if scheduled and scheduled.status in {"ok", "partial", "failed"}:
         status = "complete" if scheduled.status == "ok" else scheduled.status
@@ -474,7 +527,15 @@ def run_screen(query: Screen, _user: CurrentUser):
 
 
 def screen_snapshot(query: Screen) -> dict:
-    result = evaluate(cached_history(), query)
+    history, capture = chart_history()
+    result = evaluate(history, query)
+    if capture:
+        result["provisional"] = {k: capture[k] for k in ("revision", "trade_date", "captured_at")}
+        for row in result["rows"]:
+            quote = capture["payload"].get(row["ticker"])
+            if quote:
+                row.update(latest_price=quote["price"], latest_volume=quote["volume"],
+                           latest_trade_at=quote["time"], price_provisional=True)
     snapshot = json.dumps([result["asof"], result["rows"]], sort_keys=True, separators=(",", ":"))
     result["export_version"] = hashlib.sha256(snapshot.encode()).hexdigest()
     return result
@@ -482,7 +543,7 @@ def screen_snapshot(query: Screen) -> dict:
 
 @router.post("/screener/stock/{ticker}", response_model=StockIndicators)
 def stock_indicators(ticker: str, periods: Screen, _user: CurrentUser):
-    history = cached_history()
+    history, _ = chart_history()
     ticker = ticker.upper()
     if ticker not in history.raw.columns:
         raise HTTPException(404, "No active listing for this ticker.")
@@ -501,3 +562,9 @@ def stock_indicators(ticker: str, periods: Screen, _user: CurrentUser):
             "price_source": result["price_source"], "exchange_trade_at": result["exchange_trade_at"],
             "values": next(iter(result["rows"]), None),
             "matches_filters": bool(filtered["rows"]) and (not filters.screen_universe or ticker in history.members)}
+
+@router.get("/screener/technical-coverage")
+def technical_coverage(_user: CurrentUser, session: date | None = None) -> dict | None:
+    from stock_agents.jobs.technical_coverage import read_technical_coverage
+
+    return read_technical_coverage(session)

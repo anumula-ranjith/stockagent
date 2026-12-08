@@ -23,7 +23,7 @@ from stock_agents.api.auth import CurrentUser
 from stock_agents.sources.eodhd import EODHDClient
 
 from stock_agents.api.us_screener import USScreen, run as run_us_screen
-from stock_agents.api.screener import ScreenResult
+from stock_agents.api.screener import ScreenResult, StockIndicators, IndicatorPeriods
 
 router = APIRouter(prefix="/us", tags=["US equities"])
 ET = ZoneInfo("America/New_York")
@@ -206,9 +206,44 @@ def options(ticker, bucket):
     return {"expiry": expiry, "rows": sorted(rows, key=lambda x: (x["strike"], x["side"]))}
 
 
+@router.post("/indicators/{ticker}", response_model=StockIndicators)
+def us_stock_indicators(ticker: str, periods: IndicatorPeriods, user: CurrentUser):
+    import pandas as pd
+    from stock_agents.api.screener import History, evaluate
+
+    validate(ticker)
+    rows = vendor(bars, ticker, datetime.now(ET).date())
+    if not rows:
+        raise HTTPException(404, "Daily US candles are unavailable for this listing.")
+    frame = pd.DataFrame(rows).drop_duplicates("date").set_index("date").sort_index()
+    frame.index = pd.to_datetime(frame.index)
+
+    def column(name):
+        return pd.to_numeric(frame[name], errors="coerce").to_frame(ticker)
+
+    raw, adjusted = column("close"), column("adj_close")
+    factor = adjusted / raw.where(raw.gt(0))
+    history = History(pd.Index([ticker], name="ticker"), adjusted, column("high") * factor,
+                      column("low") * factor, raw, open=column("open") * factor,
+                      volume=column("volume"), latest_sources={ticker: "eodhd"})
+    result = evaluate(history, USScreen(**periods.model_dump(), below_high_pct=None), us=True)
+    return {key: result[key] for key in ("asof", "ema_date", "macd_date", "price_source", "exchange_trade_at")} | {
+        "values": next(iter(result["rows"]), None), "matches_filters": bool(result["rows"]),
+    }
+
+
 @router.get("/news")
 def us_news(user: CurrentUser):
     return vendor(news, "", int(time.time() // 900))
+
+
+@lru_cache(maxsize=256)
+def stock_highlights(ticker, day):
+    values = EODHDClient.from_env()._get("/fundamentals/" + ticker + ".US", {"filter": "Highlights"}) or {}
+    return {key: clean(values.get(key)) for key in (
+        "MarketCapitalization", "EarningsShare", "DividendYield", "PERatio",
+        "RevenueTTM", "ProfitMargin", "ReturnOnEquityTTM",
+    )}
 
 
 @router.get("/stock/{ticker}/{panel}")
@@ -217,6 +252,8 @@ def stock(ticker: str, panel: str, user: CurrentUser):
     if panel == "agents":
         from stock_agents.api.us_agent_history import history
         return vendor(history, ticker, datetime.now(ET).date())
+    if panel == "highlights":
+        return vendor(stock_highlights, ticker, datetime.now(ET).date())
     if panel == "candles":
         return vendor(bars, ticker, datetime.now(ET).date())
     if panel == "news":

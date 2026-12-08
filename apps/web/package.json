@@ -10,6 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:screen-query": "node scripts/test-screen-language.cjs",
+    "test:publication": "node scripts/test-publication.cjs",
+    "test:assistant": "node scripts/test-assistant.cjs",
     "gen:api": "openapi-typescript http://127.0.0.1:8701/openapi.json -o src/lib/api-types.ts"
   },
   "dependencies": {

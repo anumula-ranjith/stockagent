@@ -1,5 +1,28 @@
 # Phase 3 jobs and scheduler
 
+## After-close Nifty 500 indicator coverage
+
+The existing **Quantora post-close prices and coverage** desktop automation runs the
+India indicator refresh at 18:45 IST, with a catch-up at 06:45 IST. Keep the host,
+Codex and PostgreSQL available for scheduled runs. The job uses the dated Nifty 500
+membership and the final NSE equity file. It repairs missing price, volume and
+adjusted-close history, then saves the 25 default screener indicators and their
+pending ticker lists together in `public.technical_coverage_reports`.
+
+Open **Dashboard → Technical → After-close indicator coverage** to see the latest
+completed session. The date on this operational report can differ from the
+ranking date. To run any due sessions locally, use the project root:
+
+```powershell
+$env:PYTHONPATH = 'src'
+.\.venv\Scripts\python.exe -u -m scripts.post_close_technicals
+```
+
+Use `--date YYYY-MM-DD` to recheck one completed session. Exit code 2 signals
+unresolved history or source issues. The dated `nifty500-history-pending-*.csv`
+under `logs/price-coverage` identifies individual history gaps. Short listing
+histories can leave indicators pending even after every traded session is verified.
+
 ## 1. Start the services
 
 Start PostgreSQL, Redis, the private local artifact store and the API using

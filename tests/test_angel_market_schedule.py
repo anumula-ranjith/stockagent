@@ -44,6 +44,15 @@ def test_screen_distinguishes_manual_updates_from_scheduled_attempts(auth_databa
     report = screener.screen_market_status(None)
     assert report.scheduled_status == "failed"
     assert report.last_update.method == "Manual capture"
+    from stock_agents.storage import provisional
+    captured = datetime.now(UTC)
+    monkeypatch.setattr(provisional, "latest", lambda engine: {
+        "captured_at": captured, "trade_date": day})
+    report = screener.screen_market_status(None)
+    assert report.scheduled_status == "failed"  # Preserve the real scheduled attempt status.
+    assert report.last_update.method == "Validated provisional capture"
+    assert report.last_update.completed_at == captured
+
 
 
 def test_angel_mode_preserves_other_schedules(monkeypatch):

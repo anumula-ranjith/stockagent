@@ -79,12 +79,17 @@ function crosses(times: UTCTimestamp[], first: (number | null)[], second: (numbe
   return result;
 }
 
-function markers(events: Cross[], selected: UTCTimestamp | undefined, rule: ChartRules["ema_rule"], label: string): SeriesMarker<UTCTimestamp>[] {
+const crossoverColors = {
+  light: {up: "#005747", down: "#901348"},
+  dark: {up: "#68e0c3", down: "#ff94b9"},
+};
+
+function markers(events: Cross[], selected: UTCTimestamp | undefined, rule: ChartRules["ema_rule"], label: string, colors: typeof crossoverColors.light): SeriesMarker<UTCTimestamp>[] {
   return events.map(event => {
     const focused = event.time === selected && (rule === "any" || rule === "above" || rule === "below" || rule === `cross_${event.direction}`);
     return {time: event.time, position: event.direction === "up" ? "belowBar" : "aboveBar",
-      shape: event.direction === "up" ? "arrowUp" : "arrowDown", color: event.direction === "up" ? "#35b98d" : "#e77970",
-      size: focused ? 2 : 1, text: focused ? `${label} ${event.direction === "up" ? "↑" : "↓"} · selected session` : undefined};
+      shape: event.direction === "up" ? "arrowUp" : "arrowDown", color: colors[event.direction],
+      size: focused ? 2 : 1.5, text: focused ? `${label} ${event.direction === "up" ? "buy" : "sell"} · selected session` : undefined};
   });
 }
 
@@ -96,16 +101,24 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
   const [visible, setVisible] = useState(readVisibility);
   const applyVisibility = useRef<((value: Visibility) => void) | null>(null);
   const {resolvedTheme} = useTheme();
+  const colors = crossoverColors[resolvedTheme === "dark" ? "dark" : "light"];
   const data = useMemo(() => {
     const sessions = Array.from(new Map(prices.map(row => [row.date, row] as const)).values())
       .sort((a, b) => a.date.localeCompare(b.date));
     const previousCloses = new Map(sessions.map((row, i) => [row.date, sessions[i - 1]?.close]));
     const rows = sessions.filter(row => row.open != null && row.high != null && row.low != null && row.close != null);
     const times = rows.map(row => (Date.parse(row.date) / 1000) as UTCTimestamp);
+    // Broker and stored OHLC candles can omit adjusted close. Carry the last
+    // known adjustment ratio, or use traded closes for an entirely raw feed.
     let priceBasis = 1;
     const adjusted = rows.map(row => {
-      if (row.adj_close != null && row.close && row.close > 0) priceBasis = row.adj_close / row.close;
-      return row.adj_close ?? (row.source === "angel_one" ? row.close! * priceBasis : null);
+      const close = row.close!;
+      if (close <= 0) return null;
+      if (row.adj_close != null && row.adj_close > 0) {
+        priceBasis = row.adj_close / close;
+        return row.adj_close;
+      }
+      return close * priceBasis;
     });
     const fast = ema(adjusted, periods.ema_fast), slow = ema(adjusted, periods.ema_slow);
     const macdFast = ema(adjusted, periods.macd_fast), macdSlow = ema(adjusted, periods.macd_slow);
@@ -136,34 +149,44 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
       }
     }
     return {candles, bars, previousCloses, fastLine, slowLine, macdLine, signalLine, histogram,
-      emaMarkers: markers(crosses(times, fast, slow).filter(event => event.time >= cutoff), times.at(-1 - periods.ema_sessions_ago), rules.ema_rule, "EMA"),
-      macdMarkers: markers(crosses(times, macd, signal).filter(event => event.time >= cutoff), times.at(-1 - periods.macd_sessions_ago), rules.macd_rule, "MACD")};
-  }, [prices, periods, rules, days]);
+      emaMarkers: markers(crosses(times, fast, slow).filter(event => event.time >= cutoff), times.at(-1 - periods.ema_sessions_ago), rules.ema_rule, "EMA", colors),
+      macdMarkers: markers(crosses(times, macd, signal).filter(event => event.time >= cutoff), times.at(-1 - periods.macd_sessions_ago), rules.macd_rule, "MACD", colors)};
+  }, [prices, periods, rules, days, colors]);
 
   useEffect(() => {
     if (!host.current || !data.candles.length) return;
-    const css = getComputedStyle(document.documentElement);
+    const css = getComputedStyle(host.current);
     const color = (token: string) => css.getPropertyValue(token).trim();
     const chart = createChart(host.current, {autoSize: true,
-      layout: {background: {type: ColorType.Solid, color: color("--panel")}, textColor: color("--muted"), attributionLogo: true},
+      layout: {background: {type: ColorType.Solid, color: color("--panel")}, textColor: color("--muted"), fontFamily: css.fontFamily, attributionLogo: true},
       grid: {vertLines: {visible: false}, horzLines: {color: color("--line")}},
       timeScale: {borderColor: color("--line")}, rightPriceScale: {borderColor: color("--line")},
       localization: {priceFormatter: (price: number) => price.toLocaleString(currency === "USD" ? "en-US" : "en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2})}});
     const price = chart.addSeries(CandlestickSeries, {upColor: color("--long"), downColor: color("--short"), borderVisible: false,
       wickUpColor: color("--long"), wickDownColor: color("--short")});
     price.setData(data.candles);
+    const volumes = Array.from(data.bars).flatMap(([time, bar]) =>
+      bar.volume != null && Number.isFinite(bar.volume) && bar.volume >= 0
+        ? [{time, value: bar.volume, color: color(bar.close! >= bar.open! ? "--long" : "--short")}] : []);
+    if (volumes.length) {
+      const volume = chart.addSeries(HistogramSeries, {title: "Volume", priceScaleId: "volume",
+        priceFormat: {type: "volume"}, priceLineVisible: false, lastValueVisible: false});
+      price.priceScale().applyOptions({scaleMargins: {top: 0.06, bottom: 0.24}});
+      volume.priceScale().applyOptions({scaleMargins: {top: 0.82, bottom: 0}});
+      volume.setData(volumes);
+    }
     setHoverTime(null);
     chart.subscribeCrosshairMove(({time}) => setHoverTime(typeof time === "number" ? time : null));
-    const fast = chart.addSeries(LineSeries, {color: "#e6b660", lineWidth: 2, priceLineVisible: false});
-    const slow = chart.addSeries(LineSeries, {color: "#8aa9ef", lineWidth: 2, priceLineVisible: false});
+    const fast = chart.addSeries(LineSeries, {color: "#e09422", lineWidth: 2, priceLineVisible: false});
+    const slow = chart.addSeries(LineSeries, {color: "#4166d5", lineWidth: 2, priceLineVisible: false});
     fast.setData(data.fastLine);
     slow.setData(data.slowLine);
     const emaMarkers = createSeriesMarkers(price, []);
 
     function addMacdPane() {
       const histogram = chart.addSeries(HistogramSeries, {priceLineVisible: false, lastValueVisible: false}, 1);
-      const macd = chart.addSeries(LineSeries, {color: "#ddaa64", lineWidth: 2, priceLineVisible: false}, 1);
-      const signal = chart.addSeries(LineSeries, {color: "#a889df", lineWidth: 2, priceLineVisible: false}, 1);
+      const macd = chart.addSeries(LineSeries, {color: color("--ink"), lineWidth: 2, priceLineVisible: false}, 1);
+      const signal = chart.addSeries(LineSeries, {color: "#e09422", lineWidth: 2, priceLineVisible: false}, 1);
       histogram.setData(data.histogram);
       macd.setData(data.macdLine);
       signal.setData(data.signalLine);
@@ -223,7 +246,10 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
     <div className="chart-area indicator-chart" ref={host} role="img"
       aria-label={["Price candlesticks", ...active.map(([, label]) => label)].join(", ")}/>
     {(active.some(([key]) => key === "crossovers") || visible.histogram) && <div className="indicator-legend">
-      {active.some(([key]) => key === "crossovers") && <span>↑ bullish crossover · ↓ bearish crossover</span>}
+      {active.some(([key]) => key === "crossovers") && <>
+        <strong style={{color: colors.up}}>↑ Buy crossover</strong>
+        <strong style={{color: colors.down}}>↓ Sell crossover</strong>
+      </>}
       {visible.histogram && <span className="legend-note">Histogram = MACD − signal</span>}
     </div>}
   </div> : <State>No complete price bars are available.</State>;

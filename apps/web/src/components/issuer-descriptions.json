@@ -1,0 +1,32 @@
+{
+  "BAGMANE": {
+    "source": "Issuer",
+    "source_url": "https://www.bagmanereit.com/portfolio/office/",
+    "description": "Bagmane Prime Office REIT owns and leases commercial office properties in Bengaluru. Its portfolio includes business parks that provide workspace for corporate tenants."
+  },
+  "BIRET": {
+    "source": "Issuer",
+    "source_url": "https://nsearchives.nseindia.com/corporate/BIRET_13112026173020_Intimation_of_Half_Year_Report.pdf",
+    "description": "Brookfield India Real Estate Trust holds a portfolio of commercial real estate in India. It earns rental income by leasing office space to businesses."
+  },
+  "CMPDI": {
+    "source": "Issuer",
+    "source_url": "https://www.cmpdi.co.in/en/services",
+    "description": "Central Mine Planning & Design Institute provides technical consulting for mining projects. Its services include mineral exploration, mine planning and engineering design."
+  },
+  "EMBASSY": {
+    "source": "Issuer",
+    "source_url": "https://www.embassyofficeparks.com/?LanguageId=1",
+    "description": "Embassy Office Parks REIT owns and operates commercial real estate in India, including office parks and office buildings leased to corporate tenants."
+  },
+  "HEGAM": {
+    "source": "Issuer",
+    "source_url": "https://www.hegadvancedmaterials.com/media/press-releases/heg-demerger-to-take-effect-from-september-1-2026-record-date-fixed-for-september-7",
+    "description": "HEG Advanced Materials focuses on advanced materials, battery energy solutions and green power. Its former graphite electrode business was transferred to a separately listed company."
+  },
+  "HEGRAPHITE": {
+    "source": "Issuer",
+    "source_url": "https://nsearchives.nseindia.com/corporate/HEGLTD_27112026131159_Stxintimation27112026_PressRelease.pdf",
+    "description": "HEG Limited manufactures graphite electrodes. It took over the graphite electrode business in the HEG demerger and trades separately from HEG Advanced Materials."
+  }
+}

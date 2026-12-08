@@ -103,21 +103,14 @@ def refresh_insider_filings(days: int = 90) -> dict:
     symbology = Base.metadata.tables["symbology"]
     with engine.connect() as connection:
         tickers = set(connection.scalars(select(symbology.c.ticker).where(symbology.c.active)))
-    client = NSEClient()
-    try:
-        client.session.get(FILINGS_PAGE, timeout=15).raise_for_status()
-        response = client.session.get(
-            "https://www.nseindia.com/api/corporates-pit-gg",
-            params={"index": "equities", "from_date": start.strftime("%d-%m-%Y"),
-                    "to_date": now.strftime("%d-%m-%Y")},
-            headers={"Referer": FILINGS_PAGE}, timeout=30,
-        )
-        response.raise_for_status()
-        filings = response.json()["data"]
-        if not isinstance(filings, list):
-            raise ValueError("Unexpected NSE filing list")
-    finally:
-        client.close()
+    # The marketing HTML page may reject automation even while the public API works.
+    from stock_agents.ingest.company_news import get
+    response = get("https://www.nseindia.in/api/corporates-pit-gg", {
+        "index": "equities", "from_date": start.strftime("%d-%m-%Y"),
+        "to_date": now.strftime("%d-%m-%Y")})
+    filings = response.json()["data"]
+    if not isinstance(filings, list):
+        raise ValueError("Unexpected NSE filing list")
 
     def fetch(job):
         ticker, app_id, known, url, previous = job

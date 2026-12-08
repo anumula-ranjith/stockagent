@@ -1,6 +1,7 @@
 """Bounded shared market snapshots with coalesced background refreshes."""
 
 from collections import OrderedDict
+from contextvars import copy_context
 from concurrent.futures import ThreadPoolExecutor
 from threading import RLock
 from time import monotonic
@@ -15,6 +16,8 @@ class SnapshotCache:
         self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="market-cache")
 
     def get(self, key, loader):
+        from stock_agents.storage.publication import scope
+        if scope.get():key = (scope.get(), key)
         with self.lock:
             entry = self.entries.get(key)
             age = monotonic() - entry[0] if entry else float("inf")
@@ -24,7 +27,7 @@ class SnapshotCache:
                 return entry[1]
             future = self.pending.get(key)
             if future is None:
-                future = self.pool.submit(loader)
+                future = self.pool.submit(copy_context().run, loader)
                 self.pending[key] = future
                 future.add_done_callback(lambda done: self._complete(key, done))
             if entry and age < self.max_age:

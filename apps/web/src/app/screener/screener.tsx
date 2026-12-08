@@ -11,7 +11,7 @@ import { SignInNotice, State } from "@/components/presentation";
 import { useSession } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { AngelMarketStatus } from "@/components/angel-market-status";
-import type { components } from "@/lib/api-types";
+import { indiaDay, quoteTime, type ProvisionalScreenRow } from "@/lib/provisional-prices";
 import styles from "./screener.module.css";
 import { ResultSettings } from "./result-settings";
 import { stockHref } from "@/lib/stock-context";
@@ -19,16 +19,18 @@ import { stockHref } from "@/lib/stock-context";
 import { screenQuery } from "@/lib/screener-query";
 import { marketDefaults, intradayLabel, savedScreen, screenStorageKey, type ScreenFilters } from "@/lib/screen-filters";
 const capLabels: Record<string, string> = {large: "Large cap", mid: "Mid cap", small: "Small cap"};
-type Row = components["schemas"]["ScreenRow"];
+type Row = ProvisionalScreenRow;
 const number = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
 const day = (iso: string | null) => iso
   ? new Intl.DateTimeFormat("en-IN", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"}).format(new Date(iso))
   : "Unavailable";
 
-function resultsColumns(screen: ScreenFilters, us: boolean): ColumnDef<Row>[] {
+function resultsColumns(screen: ScreenFilters, us: boolean, provisional: boolean): ColumnDef<Row>[] {
   const values: [keyof Row, string][] = [
     ["high_52w", us ? "Range high · $" : "Range high · ₹"], ["low_52w", us ? "Range low · $" : "Range low · ₹"],
-    ["close", us ? "Latest price · $" : "Latest price · ₹"], ["below_high_pct", "% below high"], ["below_low_pct", "% below low"],
+    ["close", us ? "Latest price · $" : "Complete EOD close · ₹"],
+    ...(provisional ? [["latest_price", "Provisional price · ₹"], ["latest_volume", "Provisional volume"]] as [keyof Row, string][] : []),
+    ["below_high_pct", "% below high"], ["below_low_pct", "% below low"],
     ["above_high_pct", "% above high"], ["above_low_pct", "% above low"],
     ["heikin_ashi_color", "Heikin Ashi candle"], ["heikin_ashi_transition", "Heikin Ashi turn"],
   ];
@@ -39,7 +41,8 @@ function resultsColumns(screen: ScreenFilters, us: boolean): ColumnDef<Row>[] {
     {id:"range_period", header:"Range period", cell:()=>"52 weeks"},
   ...values.map(([key, header]) => ({accessorKey: key, header, cell: ({row}: {row: {original: Row}}) => {
     const v = row.original[key];
-    if (v == null) return <span title="Insufficient price history">—</span>;
+    if (v == null) return <span title={key.startsWith("latest_") ? "No validated provisional quote for this listing" : "Insufficient price history"}>—</span>;
+    if ((key === "latest_price" || key === "latest_volume") && typeof v === "number") return <span title={row.original.latest_trade_at ? `Last trade: ${quoteTime(row.original.latest_trade_at)}` : "Provisional Angel One snapshot"}>{number.format(v)}</span>;
     if (v === "red_to_green" || v === "green_to_red") return <span className={v === "red_to_green" ? styles.up : styles.down}>{v === "red_to_green" ? "Red → Green" : "Green → Red"}</span>;
     if (v === "green" || v === "red") return <span className={v === "green" ? styles.up : styles.down}>{v === "green" ? "Green" : "Red"}</span>;
     if (v === "doji") return "Doji";
@@ -68,7 +71,7 @@ function AccountScreen({user, us}: {user: string; us: boolean}) {
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const query = useQuery({...screenQuery(user, applied, us), placeholderData: keepPreviousData,
-    refetchInterval: 120_000, refetchOnWindowFocus: "always"});
+    refetchInterval: us ? 120_000 : 30_000, refetchOnWindowFocus: "always"});
   function save(next: ScreenFilters) {
     setSearch("");
     if (JSON.stringify(applied) === JSON.stringify(next)) void query.refetch();
@@ -107,16 +110,22 @@ function AccountScreen({user, us}: {user: string; us: boolean}) {
     <section className={styles.results} aria-label="Screen results" aria-busy={query.isFetching}>
       {query.isFetching && data && <p role="status">{query.isPlaceholderData
         ? "Updating results… Showing the previous screen until the new results arrive." : "Refreshing prices…"}</p>}
-      {query.isError ? <State error>{query.error.message}</State> : !data ? <State>Screening the selected universe…</State> : <>
+      {query.isError && <State error>{data ? "Refresh failed. Keeping the previous successful screen. " : ""}{query.error.message}</State>}
+      {!data ? !query.isError && <State>Screening the selected universe…</State> : <>
         {data.screen_notice && <p role="status">{data.screen_notice}</p>}
+        {!us && data.provisional && <div className={styles.provisional} role="status">
+          <strong>Angel One · {day(data.provisional.trade_date)} · Provisional</strong>
+          <p>{data.provisional.trade_date === indiaDay() ? "Today’s validated prices and session volumes are shown in the provisional columns." : "Showing the last successful provisional session; today’s validated capture is not available."} Pending a complete NSE EOD publication.</p>
+          <p>Filters, range comparisons and indicators include this provisional candle. Captured {quoteTime(data.provisional.captured_at)}.</p>
+        </div>}
         <div className={styles.stats}>
-          <div><span>Latest price session</span><strong>{day(data.asof)}</strong>{data.priced > 0 && <span>{intradayLabel(data) ?? "Daily close"}</span>}</div>
+          <div><span>{us ? "Latest price session" : "Screen price session"}</span><strong>{day(data.asof)}</strong>{data.priced > 0 && <span>{intradayLabel(data) ?? "Daily close"}</span>}</div>
           <div><span>Selected constituents</span><strong>{data.members}</strong></div>
           <div><span>Priced stocks</span><strong>{data.priced}</strong></div>
           <div><span>52-week range coverage</span><strong>{data.range_coverage}</strong></div>
         </div>
         <div className="surface">
-          <DataTable columns={resultsColumns(data.filters, us)} data={rows} label={us ? "S&P 500 screener results" : "Nifty screener results"} empty="No constituents match these filters."
+          <DataTable columns={resultsColumns(data.filters, us, !us && !!data.provisional)} data={rows} label={us ? "S&P 500 screener results" : "Nifty screener results"} empty="No constituents match these filters."
             renderToolbar={sorted => <div className={styles.resultHead}>
               <div><h2>{rows.length} matching stocks</h2><p>Daily Heikin Ashi · {day(data.asof)}</p></div>
               <div className={styles.resultTools}><label className="field">Find a result<input type="search" value={search} placeholder="Ticker"
@@ -125,7 +134,7 @@ function AccountScreen({user, us}: {user: string; us: boolean}) {
                   tickers: sorted.map(row => row.ticker), asof: data.asof}}/>}</div>
             </div>}/>
         </div>
-        <p className={styles.note}>The latest price is compared with adjusted highs and lows from the preceding 52 calendar weeks, excluding the latest session so new highs and lows can match. A listing must span the window and cover at least 95% of observed sessions. Heikin Ashi uses daily OHLC prices. A dash means history is unavailable.</p>
+        <p className={styles.note}>The {us ? "latest price" : "screen price"} is compared with adjusted highs and lows from the preceding 52 calendar weeks, excluding that session so new highs and lows can match. A listing must span the window and cover at least 95% of observed sessions. Heikin Ashi uses daily OHLC prices. A dash means history is unavailable.</p>
       </>}
     </section>
   </div>;

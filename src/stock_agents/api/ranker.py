@@ -27,10 +27,12 @@ _inputs = SnapshotCache()
 
 
 def _cached_inputs(asof: date, generation: int, subject: str | None = None):
+    from stock_agents.api.provisional import visible_snapshot
+    capture = visible_snapshot() if asof == date.today() else None
     def load():
         with connect(read_only=True) as conn:
-            return snapshot_inputs(conn, asof, subject=subject)
-    return _inputs.get((asof, subject), load)
+            return snapshot_inputs(conn, asof, subject=subject, capture=capture, chart_prices=True)
+    return _inputs.get((asof, subject, capture["revision"] if capture else None), load)
 
 
 @router.get("/snapshot")

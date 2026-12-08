@@ -117,10 +117,18 @@ def market_signals_task(command="incremental"):
 @app.task(name="quantora.daily_picks")
 def daily_picks_task():
     from stock_agents.engine.daily_picks import capture_due
-    return {"saved": capture_due()}
+    from stock_agents.storage.publication import current,dataset
+    from stock_agents.jobs.queue import sync_engine
+    release=current(sync_engine())
+    if not release:return {"saved":0,"reason":"No published market release"}
+    with dataset(release['schema_name']):return {"saved": capture_due()}
 
 
 @app.task(name="quantora.strategies")
 def strategies_task():
     from stock_agents.engine.strategies import capture_due
-    return capture_due()
+    from stock_agents.storage.publication import current,dataset
+    from stock_agents.jobs.queue import sync_engine
+    release=current(sync_engine())
+    if not release:return {"saved":0,"reason":"No published market release"}
+    with dataset(release['schema_name']):return capture_due()

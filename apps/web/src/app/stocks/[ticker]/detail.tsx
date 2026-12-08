@@ -2,19 +2,24 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { LatestStockNews } from "@/app/news/company-news";
+import { ProvisionalStockQuote, useProvisionalStockQuote } from "@/components/provisional-stock-quote";
 import { StockActions } from "@/components/stock-actions";
+import { StockReturnLink } from "@/components/stock-return-link";
+import { useMarketPrices } from "@/lib/use-market-prices";
+import type {components} from "@/lib/api-types";
+import { ChartColumn, TrendingDown, CircleDollarSign } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
-import { PageTitle, SignInNotice, State } from "@/components/presentation";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { SignInNotice, State } from "@/components/presentation";
 import { useSession } from "@/components/providers";
 import { api, ApiError, type HistoryPoint, type PriceBar, type UniverseRow } from "@/lib/api";
 import { stockHref, type ChartRules, type Periods } from "@/lib/stock-context";
 import { screenDescription, type ScreenFilters } from "@/lib/screen-filters";
 import type { Settings } from "@/app/dashboard/ranker-model";
 import { StockIndicators } from "./stock-indicators";
-import { LatestQuote, Derivatives } from "./angel-panels";
-import { StockProfile } from "./stock-profile";
+import { Derivatives } from "./angel-panels";
+import { StockProfile, metricValue, fundamentalSources } from "./stock-profile";
 import { AgentAnalysis } from "./agent-analysis";
 import styles from "./stock-indicators.module.css";
 import { dateLabel, rupees } from "@/lib/utils";
@@ -28,15 +33,12 @@ const subscribeToHydration = () => () => {};
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
 
-const periods = [[90, "3M"], [365, "1Y"], [1095, "3Y"], [3650, "All"]] as const;
+const periods = [[90, "3M"], [182,"6M"], [365, "1Y"], [1095, "3Y"], [3650, "All"]] as const;
 export function StockDetail({ ticker, periods: inputs, rules, settings, asof, screen }: {
   ticker: string; periods: Periods; rules: ChartRules; settings?: Settings; asof?: string; screen?: ScreenFilters;
 }) {
   const hydrated = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
   const [days, setDays] = useState<number>(365);
-  const [chartPeriods, setChartPeriods] = useState(inputs);
-  const [chartRules, setChartRules] = useState(rules);
-  const [appliedScreen, setAppliedScreen] = useState(screen);
   const [analysisDate, setAnalysisDate] = useState(asof || "");
   const [search, setSearch] = useState("");
   const [searchError, setSearchError] = useState("");
@@ -49,31 +51,46 @@ export function StockDetail({ ticker, periods: inputs, rules, settings, asof, sc
   const [source,setSource]=useState("angel");
   const brokerBars=useQuery({queryKey:["angel-candles",ticker],enabled:!!session.data && source==="angel",
     queryFn:({signal})=>api<PriceBar[]>("/market-feed/stock/"+encoded+"/candles",{signal}),staleTime:300000});
-  const bars=brokerBars.data??[];
-  const end=bars.at(-1);
-  const boundary=end ? Date.parse(end.date)-364*86400000 : 0;
-  const year=bars.filter(row=>Date.parse(row.date)>boundary);
-  let rangeText="Insufficient 52-week history.";
-  if(end?.close && bars.length && Date.parse(bars[0].date)<=boundary && year.length>=240){
-    const high=Math.max(...year.map(row=>row.high??0)), low=Math.min(...year.map(row=>row.low??Infinity));
-    rangeText=`As of ${end.date} · ${(100*(1-end.close/high)).toFixed(2)}% below 52-week high · ${(100*(end.close/low-1)).toFixed(2)}% above 52-week low · Raw daily candles`;
-  }
+  const provisional = useProvisionalStockQuote(ticker, session.data?.id);
+  const usingBroker = source === "angel" && !!session.data;
+  const storedBars = usingBroker && brokerBars.data?.length ? brokerBars.data : prices.data;
+  const chartBars = useMemo(() => {
+    const q = provisional.data;
+    if (!storedBars || !q || ![q.open, q.high, q.low, q.price].every(n => typeof n === "number" && Number.isFinite(n) && n > 0)
+        || storedBars.some(bar => bar.date >= q.trade_date)) return storedBars;
+    return [...storedBars, {date: q.trade_date, open: q.open, high: q.high, low: q.low,
+      close: q.price, volume: q.volume, source: "angel_one_provisional"}];
+  }, [storedBars, provisional.data]);
   const history = useQuery({
     queryKey: ["history", ticker, session.data?.id], enabled: !!session.data,
     queryFn: ({ signal }) => api<HistoryPoint[]>(`/scores/${encoded}`, { signal }),
   });
   const universe = useQuery({queryKey:["universe"],
     queryFn:({signal}) => api<UniverseRow[]>("/universe",{signal})});
+  const companyName = universe.data?.find(row => row.ticker === ticker)?.company_name;
   const term = search.trim().toLowerCase();
   const matches = term ? (universe.data ?? []).filter(row =>
     row.ticker.toLowerCase().includes(term) || row.symbol?.toLowerCase().includes(term) || row.company_name?.toLowerCase().includes(term)
   ).sort((a,b) => Number(b.ticker.toLowerCase().startsWith(term)) - Number(a.ticker.toLowerCase().startsWith(term))
     || a.ticker.localeCompare(b.ticker)).slice(0,6) : [];
-  const href = (symbol: string) => stockHref(symbol,{periods:chartPeriods,rules:chartRules,settings,asof:analysisDate||undefined,screen:appliedScreen});
+  const href = (symbol: string) => stockHref(symbol,{periods:inputs,rules:rules,settings,asof:analysisDate||undefined,screen:screen});
   const latest = prices.data?.filter(row => row.close != null).at(-1);
   const tab = (value: number, label: string) => <button key={value} aria-pressed={days === value} onClick={() => setDays(value)}>{label}</button>;
-  return <div className={`stack ${styles.detail}`}>
-    <PageTitle title={ticker} action={<form className={styles.stockSearch} role="search" onSubmit={event=>{
+  const profile=useQuery({queryKey:["stock-profile",ticker,session.data?.id],enabled:!!session.data,
+    queryFn:({signal})=>api<components["schemas"]["Profile"]>("/stock-profile/"+encoded,{signal})}).data;
+  const sources=profile && fundamentalSources(profile);
+  const q=profile?.quote;
+  const live=useMarketPrices(session.data?ticker:"",ticker,"subscribe").quotes[ticker];
+  const price=live?.price??q?.close??latest?.close;
+  const change=price!=null && q?.previous_close ? price-q.previous_close : null;
+  const money=(n:number|null|undefined)=>n==null?"—":rupees.format(n);
+  const name=profile?.company_name??companyName??ticker;
+  const rangeBars=prices.data?.filter(row=>latest && Date.parse(row.date)>Date.parse(latest.date)-365*86400000 && row.high!=null && row.low!=null)??[];
+  const hi=rangeBars.length>=240?Math.max(...rangeBars.map(r=>r.high!)):null;
+  const lo=rangeBars.length>=240?Math.min(...rangeBars.map(r=>r.low!)):null;
+  const [active,setActive]=useState("overview");
+  return <div className="dossierBody"><header className="hero card">
+    <div className="heroTools"><StockReturnLink/><form className={styles.stockSearch} role="search" onSubmit={event=>{
       event.preventDefault();
       if (matches.length) { setSearchError(""); window.open(href(matches[0].ticker), "_blank"); }
       else setSearchError(universe.isPending ? "Stock list is loading." : universe.isError ? "Stock search is unavailable. Please refresh and try again." : "No matching company found.");
@@ -81,46 +98,45 @@ export function StockDetail({ ticker, periods: inputs, rules, settings, asof, sc
       <label htmlFor="detail-stock-search">Search company</label>
       <div className={styles.stockSearchControls}><input id="detail-stock-search" type="search" value={search}
         onChange={event=>{setSearch(event.target.value);setSearchError("");}} placeholder="Company name or NSE ticker" autoComplete="off"/>
-        <button type="submit">View stock</button></div>
+        <button type="submit" aria-label="Search company">Search</button></div>
       {(searchError || (term && !matches.length)) && <p role="status" className={styles.searchMessage}>{searchError || (universe.isPending ? "Loading companies..." : universe.isError ? "Stock search is unavailable. Please refresh and try again." : "No matching company found.")}</p>}
       {term && matches.length>0 && <ul className={styles.searchMatches} aria-label="Matching stocks">{matches.map(row=><li key={row.ticker}>
-        <Link href={href(row.ticker)} target="_blank" rel="opener" referrerPolicy="same-origin"><strong>{row.ticker}</strong>{row.company_name && <span>{row.company_name}</span>}
-          {row.sector&&<span>{row.sector}</span>}</Link><StockActions ticker={row.ticker}/></li>)}</ul>}
-    </form>}>NSE equity research</PageTitle>
+        <Link href={href(row.ticker)} target="_blank" rel="opener" referrerPolicy="same-origin">{row.company_name?.trim() || row.ticker}</Link></li>)}</ul>}
+    </form></div><div className="hero-row"><div className="co"><span className="co-logo">{name.split(/\s+/).slice(0,2).map(w=>w[0]).join("")}</span><div><h1>{name}</h1><div className="chips"><span className="chip primaryChip">NSE: {ticker}</span>
+    {[profile?.isin && "ISIN "+profile.isin,profile?.industry,profile?.cap_segment && profile.cap_segment+" cap",...(profile?.memberships??[]).map(m=>m.name)].filter(Boolean).map((v,i)=><span className="chip" key={i}>{v}</span>)}</div></div></div>
+    <div className="price"><div className="price-v">{money(price)}</div>{change!=null && q?.previous_close && <b className={change<0?"fall":"rise"}>{change>0?"+":""}{money(change)} ({(change*100/q.previous_close).toFixed(2)}%)</b>}
+    <div className="price-s">{live ? `Angel One · ${live.source==="tick"?"streaming":"snapshot"} · ${live.time??""} IST` : q ? q.source+" · "+dateLabel(q.date) : latest && dateLabel(latest.date)}</div>{sources && <div className="financialSource">Financial data · {sources}</div>}</div></div>
+    <div className="hero-stats">{[["Open",money(q?.open??latest?.open)],["Day high",money(q?.high??latest?.high)],["Day low",money(q?.low??latest?.low)],["Prev. close",money(q?.previous_close)],["Volume",(q?.volume??latest?.volume)?.toLocaleString("en-IN")??"—"]].map(([label,value])=><div className="hs" key={label}><div className="l">{label}</div><div className="v">{value}</div></div>)}<StockActions ticker={ticker} expanded/></div></header>
     {hydrated ? <>
+    {session.data && <ProvisionalStockQuote quote={provisional}/>}
     <div className="surface" id="prices">
-      <div className="surface-top"><h2 className="section-title">Price history</h2><div className="tabs" aria-label="Price range">{periods.filter(([value])=>source!=="angel" || value!==1095).map(([value, label]) => tab(value, label))}</div></div>
-      {session.data && <div className="surface-top"><LatestQuote ticker={ticker}/><label className="field">Candle source<select value={source} onChange={event=>setSource(event.target.value)}><option value="warehouse">Local price history</option><option value="angel">Angel One · 2 years</option></select></label></div>}
+      <div className="surface-top priceTitle"><h2 className="section-title">Price history</h2><small>Daily candles</small>
+        <div className="tabs" aria-label="Price range">{periods.filter(([value])=>source!=="angel" || value!==1095).map(([value,label])=>tab(value,label))}</div></div>
+      {session.data && <div className="sourceChoice"><select aria-label="Candle source" value={source} onChange={event=>setSource(event.target.value)}><option value="warehouse">Stored daily candles</option><option value="angel">Angel One daily candles</option></select></div>}
       <div className="chart-pad">
-        {source==="angel" && session.data ? brokerBars.data?.length ? <><PriceChart prices={brokerBars.data} periods={chartPeriods} rules={chartRules} days={days}/>{end && <div className="metrics">{[["Open",end.open],["High",end.high],["Low",end.low],["Close",end.close],["Volume",end.volume]].map(([label,value])=><div className="metric" key={label}><span>{label}</span><strong>{typeof value==="number"?value.toLocaleString("en-IN"):"—"}</strong></div>)}</div>}<p>{rangeText}</p></> : brokerBars.isPending ? <State>Loading Angel One daily candles…</State> : <><p>Angel One candles unavailable. Showing local history.</p>{prices.data && <PriceChart prices={prices.data} periods={chartPeriods} rules={chartRules} days={days}/>}</> : prices.isError ? prices.error instanceof ApiError && prices.error.status === 404
+        {usingBroker && !brokerBars.isPending && !brokerBars.data?.length && <p className="candleNotice">Angel One candles are unavailable. Showing locally stored history.</p>}
+        {chartBars !== storedBars && provisional.data && <p className="candleNotice">{dateLabel(provisional.data.trade_date)} · Provisional Angel One candle. The final NSE close may differ.</p>}
+        {chartBars ? <PriceChart prices={chartBars} periods={inputs} rules={rules} days={days}/> : prices.isError ? prices.error instanceof ApiError && prices.error.status === 404
           ? <State>No price data is available for this range.</State> : <State error>{prices.error.message}</State>
-          : prices.data ? <PriceChart prices={prices.data} periods={chartPeriods} rules={chartRules} days={days}/> : <State>Loading prices…</State>}
+          : <State>Loading prices…</State>}
       </div>
     </div>
-    <nav className={styles.nav} aria-label="Stock sections">{[
-      ["profile","Overview"], ...(session.data ? [["analysis","Agent readings"],["indicators","Technical indicators"]] : []),
-      ["prices","Price chart"],...(session.data?[["derivatives","Derivatives"]]:[]),["history","Score history"],["news","News & announcements"],
-    ].map(([id,label])=><a key={id} href={"#"+id}>{label}</a>)}</nav>
-    {appliedScreen && <div className="surface surface-top"><div>
-      <h2 className="section-title">Applied screener filters</h2><p>{screenDescription(appliedScreen)}</p>
+    <nav className="sectionNav" aria-label="Stock sections">{[["overview","Overview"],...(session.data?[["analysis","Agent readings"],["indicators","Technical indicators"],["fundamentals","Fundamentals"]]:[]),["history","Score history"],...(session.data?[["about","Company"]]:[]),["news","News"],...(session.data?[["derivatives","Derivatives"]]:[])].map(([id,label])=><a href={"#"+id} aria-current={active===id?"location":undefined} onClick={()=>setActive(id)} key={id}>{label}</a>)}</nav>
+    <div id="overview" className="kpis">{(["market_cap","eps_ttm","dividend_yield"] as const).map((key,i)=>{const m=profile?.fundamentals.find(v=>v.key===key);const Icon=[ChartColumn,TrendingDown,CircleDollarSign][i];return <article className="card kpi" key={key}><span className={"icon "+["b","r","g"][i]}><Icon size={17}/></span><div><div className="l">{["Market cap","Diluted EPS (TTM)","Dividend yield"][i]}</div><div className="v" style={{color:m && m.value<0?"var(--down)":undefined}}>{m?metricValue(m):"—"}</div></div></article>})}
+    <article className="card kpi rangeKpi"><div className="rangeHeader"><span className="l">52-week range</span>{hi && price!=null && <b>{((1-price/hi)*100).toFixed(1)}% below high</b>}</div><div className="range-track">{price!=null && lo!=null && hi!=null && hi>lo && <i className="range-dot" style={{left:Math.max(0,Math.min(100,100*(price-lo)/(hi-lo)))+"%"}}/>}</div><div className="range-ends"><span>{money(lo)}</span><span>{money(hi)}</span></div></article></div>
+    {session.data && <AgentAnalysis summary ticker={ticker} settings={settings} asof={analysisDate||undefined}/>}
+    {screen && <div className="surface surface-top"><div>
+      <h2 className="section-title">Applied screener filters</h2><p>{screenDescription(screen)}</p>
     </div>{session.data && <a className="text-link" href="#indicators">View indicator results</a>}</div>}
-    <StockActions ticker={ticker} expanded/>
-    {session.data && <Derivatives ticker={ticker}/>}
-
-    {session.data ? <div id="profile"><StockProfile ticker={ticker}/></div> : <div className="metrics" id="profile">
-      <div className="metric"><span>Last close</span><strong>{latest?.close == null ? "—" : rupees.format(latest.close)}</strong></div>
-      <div className="metric"><span>Last price date</span><strong>{latest ? dateLabel(latest.date) : "—"}</strong></div>
-      <div className="metric"><span>Sector</span><strong>{universe.data?.find(row=>row.ticker===ticker)?.sector ?? "—"}</strong></div>
-    </div>}
     {session.data ? <>
       <div className="surface-top" id="analysis"><span>{settings ? "Custom dashboard weights and rules" : "Default dashboard weights and rules"}</span>
         <label className="field">Ranking date<input type="date" value={analysisDate}
           max={new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date())}
           onChange={e=>setAnalysisDate(e.target.value)}/></label></div>
       <AgentAnalysis ticker={ticker} settings={settings} asof={analysisDate || undefined}/>
-      <div id="indicators"><StockIndicators ticker={ticker} initial={inputs} initialRules={rules} screen={screen}
-        onApply={(periods, nextRules, nextScreen)=>{setChartPeriods(periods);setChartRules(nextRules);setAppliedScreen(nextScreen);}}/></div>
-    </> : !session.isPending && <SignInNotice next={stockHref(ticker,{periods:inputs,rules,settings,asof,screen})}>View the company profile, four agent readings and technical inputs.</SignInNotice>}
+      <div id="indicators"><StockIndicators ticker={ticker} periods={inputs} screen={screen}/></div>
+    </> : !session.isPending && <SignInNotice next={stockHref(ticker,{periods:inputs,rules,settings,asof,screen})}>View the company profile, four agent readings and technical indicators.</SignInNotice>}
+    {session.data && <StockProfile ticker={ticker}/>}
     <div className="surface" id="history">
       <div className="surface-top"><h2 className="section-title">Agent score history</h2></div>
       {session.isPending ? <State>Checking your session…</State>
@@ -128,7 +144,9 @@ export function StockDetail({ ticker, periods: inputs, rules, settings, asof, sc
         : history.isError ? <State error>{history.error.message}</State>
         : history.data ? <div className="chart-pad"><HistoryChart points={history.data}/></div> : <State>Loading scores…</State>}
     </div>
+    {session.data && <StockProfile ticker={ticker} company/>}
     <LatestStockNews symbol={ticker}/>
+    {session.data && <Derivatives ticker={ticker}/>}
     </> : <State>Loading stock details…</State>}
   </div>;
 }

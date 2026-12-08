@@ -9,6 +9,7 @@ import { useSession } from "@/components/providers";
 import { agentLabels, agents } from "@/lib/api";
 import { UniverseFilters, type UniverseSelection } from "@/components/universe-filters";
 import { rankingQuery } from "@/lib/ranking-query";
+import { TechnicalCoverage } from "./technical-coverage";
 import { SettingsPanel } from "./ranker-controls";
 import { defaults, type Settings } from "./ranker-model";
 import { Candidates, Heat } from "./ranker-tables";
@@ -40,12 +41,13 @@ export function Tuner() {
   return <div className={s.workspace}><div className={s.inner}>
     <header className={s.header}><div><h1>Four-agent stock ranker</h1>
       <p>Technical, sentiment, momentum and fundamental rankings for the Nifty 500.</p>
-      <span className={s.source}><i/>{data?.price_date?"NSE close · "+data.price_date:"NSE India · End of day"}</span></div>
+      <span className={s.source}><i/>{data?.price_date ? `${data.provisional ? "Angel One · Provisional" : "NSE close"} · ${data.price_date}` : "NSE India · End of day"}</span></div>
       {session.data && <label className={s.date}>Ranking date<input type="date" aria-label="Ranking date" value={date||data?.asof||""} max={new Date().toLocaleDateString("en-CA")} onChange={e=>setDate(e.target.value)}/></label>}
     </header>
     {session.data && <UniverseFilters data={data} draft={universe} set={patch=>setUniverse(current=>({...current,...patch}))}/>}
     <nav className={s.tabs} aria-label="Ranking workspaces">{visibleTabs.map(name=><button key={name} aria-current={name===tab?"page":undefined}
       onClick={()=>void setTab(name)}>{labels[name]}</button>)}</nav>
+    {session.data && tab==="technical" && <TechnicalCoverage userId={session.data.id}/>}
     {session.isPending ? <State>Checking your session…</State> : session.isError ? <State error>Session unavailable.</State>
       : !session.data ? <SignInNotice next="/dashboard">Sign in to tune the four agents and compare their portfolios.</SignInNotice>
       : tab==="portfolio" ? <Portfolio selection={universe} config={config} end={date||data?.asof||new Date().toISOString().slice(0,10)} admin={!!session.data.is_admin} user={session.data.id}/>

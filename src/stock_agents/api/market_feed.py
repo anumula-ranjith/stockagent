@@ -111,9 +111,33 @@ def derivatives(ticker, day, bucket):
     return result
 
 
+@router.get("/provisional/{ticker}")
+async def provisional_quote(ticker: str, user: CurrentUser, session: Session):
+    ticker = await known_ticker(session, ticker)
+    from stock_agents.api.provisional import visible_snapshot
+    capture = await run_in_threadpool(visible_snapshot)
+    if not capture or ticker not in capture['payload']:
+        return None
+    quote = capture['payload'][ticker]
+    return {**{k: capture[k] for k in ('revision', 'trade_date', 'captured_at')},
+            **quote, 'provisional': True, 'source': 'angel_one'}
+
+
 @router.get("/stock/{ticker}/{section}")
 async def stock_market(ticker:str, section:str, user:CurrentUser, session:Session):
     ticker = await known_ticker(session,ticker)
+    from stock_agents.storage.publication import scope
+    if scope.get():
+        from sqlalchemy import text
+        if section == 'derivatives':
+            return {'contract':None,'unavailable':['Derivatives are not part of the published equity dataset.']}
+        from stock_agents.common.price_basis import CHART_CANDLE_FILTER, CHART_CANDLE_ORDER
+        rows=(await session.execute(text(f"""SELECT DISTINCT ON(date) date,open,high,low,close,adj_close,volume,source
+          FROM prices_daily WHERE ticker=:t AND known_date<=CURRENT_DATE AND date<=CURRENT_DATE AND {CHART_CANDLE_FILTER}
+          ORDER BY date DESC, {CHART_CANDLE_ORDER}"""),{'t':ticker})).mappings().all()
+        if section=='quote':return {'price':rows[0]['close'],'time':str(rows[0]['date']),'source':'published'} if rows else None
+        if section=='candles':return [dict(row) for row in reversed(rows)]
+        raise HTTPException(404,'Unknown market panel')
     day = datetime.now(TZ).date()
     try:
         if section=="quote":
@@ -196,7 +220,8 @@ def issue_ticket(tickers):
         if tickets[key][0]<now:
             tickets.pop(key,None)
     ticket = secrets.token_urlsafe(32)
-    tickets[ticket]=(now+20,tickers)
+    from stock_agents.storage.publication import scope
+    tickets[ticket]=(now+20,tickers,scope.get())
     return {"ticket":ticket}
 
 
@@ -210,6 +235,18 @@ async def stream(socket:WebSocket):
             await socket.close(1008)
             return
         until = time.monotonic()+300
+        if len(grant)>2 and grant[2]:
+            from stock_agents.storage.publication import dataset
+            from stock_agents.storage.warehouse import connect as warehouse
+            def snapshot_quotes():
+                with dataset(grant[2]), warehouse(read_only=True) as db:
+                    return {r.ticker:{'price':r.close,'time':str(r.date)} for r in db.execute("""
+                      SELECT DISTINCT ON(ticker) ticker,close,date FROM prices_daily
+                      WHERE ticker=ANY(?) AND volume>0 ORDER BY ticker,date DESC,
+                      (source='nse_bhavcopy' AND adj_close>0) DESC NULLS LAST,(source='angel_one') DESC""",[grant[1]])}
+            await socket.send_json({'quotes':await run_in_threadpool(snapshot_quotes),'mode':'published','release':grant[2]})
+            await socket.close()
+            return
         if await broker_ticks(socket,grant[1],until):
             await socket.close()
             return

@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import { ExternalLink, Download, ArrowUpRight, ChevronLeft, ChevronRight, SlidersHorizontal, Newspaper, FileText, Layers, Radio, ChevronDown } from "lucide-react";
-import { api } from "@/lib/api";
+import { Download, ArrowUpRight, ChevronLeft, ChevronRight, SlidersHorizontal, Newspaper, FileText, Layers, Radio, ChevronDown } from "lucide-react";
+import { api, apiResponse } from "@/lib/api";
 import { useSession } from "@/components/providers";
 import { SignInNotice, State } from "@/components/presentation";
 import s from "./news.module.css";
@@ -97,14 +97,21 @@ function Workspace({symbol, kind, setKind}: {symbol?:string; kind:Kind; setKind:
   }
   const data = news.data;
   const problem = data?.coverage.some(c=>c.missing_days>0 || c.failed_days>0);
-  const base = (process.env.NEXT_PUBLIC_API_BASE || "/backend").replace(/\/$/,"");
+  async function downloadPublishedNews(){
+    try {
+      const response=await apiResponse(`/company-news/export.csv?${params}`);
+      const url=URL.createObjectURL(await response.blob());
+      const link=document.createElement('a');link.href=url;link.download='company-news.csv';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    } catch(error){setValidation(error instanceof Error?error.message:'Download failed');}
+  }
   return <div className={s.newsroom}>
     <div className={s.toolbar}>
       <div className={s.sections} role="group" aria-label="News type">{sections.map(({value,label,Icon})=>
         <button key={value} type="button" aria-pressed={filters.kind===value} onClick={()=>{
           setKind(value);setPage(1);
         }}><Icon size={15}/>{label}</button>)}</div>
-      {data && <a className={s.export} href={`${base}/company-news/export.csv?${params}`} download title="Download all matching records"><Download size={15}/> Download CSV</a>}
+      {data && <button type="button" className={s.export} onClick={()=>void downloadPublishedNews()} title="Download all matching records from this published version"><Download size={15}/> Download CSV</button>}
     </div>
     <div className={s.columns}>
       <div className={s.rail}>
@@ -155,11 +162,10 @@ export function LatestStockNews({symbol}: {symbol:string}) {
     {session.isPending ? <State>Checking session…</State> : session.isError ? <State error>{session.error.message}</State> : !session.data ? <State>Sign in to view company news.</State> :
       news.isError ? <State error>{news.error.message} <button onClick={()=>void news.refetch()}>Retry</button></State> : news.isPending ? <State>Loading news…</State> :
       !news.data?.length ? <State>No news stored for this company yet.</State> :
-      <div className="table-scroll" role="region" aria-label="Latest stock news" tabIndex={0}><table className={s.table}>
-        <thead><tr><th scope="col">Published (IST)</th><th scope="col">Publisher / exchange</th><th scope="col">Headline / announcement</th></tr></thead>
-        <tbody>{news.data.map(item=><tr key={item.id}><td><time dateTime={item.published_at}>{stamp(item.published_at)}</time></td>
-          <td><strong>{item.source}</strong><small>{item.kind==="headline"?"Media headline":"Official announcement"}</small></td>
-          <td><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title} <ExternalLink size={13} aria-label="Open source"/></a><small>{sentimentLabel(item)}</small></td></tr>)}</tbody>
-      </table></div>}
+      <ul className="newsCards">{news.data.map(item=><li key={item.id} className="card storyCard">
+        <span className={"publisherIcon "+(item.kind==="announcement"?"filing":"media")}>{item.source.startsWith("NSE")?"NSE":item.source.replace(/^The /i,"").split(/\s+/).map(word=>word[0]).slice(0,3).join("")}</span>
+        <div><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a><small>{item.source} · {stamp(item.published_at)}</small></div>
+        <span className="storyTone" data-tone={item.sentiment?.label.toLowerCase()}>{item.sentiment ? item.sentiment.label+" "+item.sentiment.polarity.toFixed(2) : item.kind==="announcement"?"Filing, not scored":"Pending"}</span>
+      </li>)}</ul>}
   </section>;
 }

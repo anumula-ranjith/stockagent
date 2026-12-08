@@ -160,15 +160,22 @@ def parse_nse(payload, segment):
         raise ValueError("Expected NSE announcements array")
     records = []
     for r in payload:
-        if not r.get("seq_id") or not r.get("symbol"):
+        if not isinstance(r, dict) or not r.get("symbol"):
             raise ValueError("NSE filing missing stable ID or symbol")
         stamp = r.get("sort_date") or r.get("an_dt")
+        if not isinstance(stamp, str):
+            raise ValueError("NSE filing missing publication time")
         try:
             published = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
         except (ValueError, TypeError):
             published = datetime.strptime(stamp, "%d-%b-%Y %H:%M:%S")
         title = (r.get("attchmntText") or r.get("desc") or "NSE corporate announcement").strip()
-        records.append(dict(kind="announcement",source="NSE "+segment,source_key=str(r["seq_id"]),
+        # Some exchange clarification notices have no sequence ID or attachment.
+        # Stable content identity retains them without inventing an exchange ID.
+        key = str(r["seq_id"]) if r.get("seq_id") else "content:" + hashlib.sha256(
+            json.dumps([segment, r["symbol"].strip().upper(), published.isoformat(), title,
+                        r.get("attchmntFile")], ensure_ascii=False).encode()).hexdigest()
+        records.append(dict(kind="announcement",source="NSE "+segment,source_key=key,
             title=html.unescape(title),url=safe_url(r.get("attchmntFile"),"https://www.nseindia.in/companies-listing/corporate-filings-announcements"),
             published_at=published.replace(tzinfo=IST).astimezone(UTC),symbols=[r["symbol"].strip().upper()],
             company_name=r.get("sm_name") or r["symbol"],isin=r.get("sm_isin"),segment=segment))
@@ -238,7 +245,7 @@ def google_feed(publisher, day):
     return get("https://news.google.com/rss/search",dict(q=query,hl="en-IN",gl="IN",ceid="IN:en")).content
 
 
-def ingest(start, end, group="all", engine=None, *, scheduled=False):
+def ingest(start, end, group="all", engine=None, *, scheduled=False, wait_for_sources=False):
     engine = engine or sync_engine()
     boundaries(start,end)
     if (end-start).days > 366:
@@ -250,6 +257,11 @@ def ingest(start, end, group="all", engine=None, *, scheduled=False):
         with engine.connect() as lock:
             acquired = lock.execute(text("SELECT pg_try_advisory_lock(hashtext(:key))"),dict(key="company-news:"+source)).scalar()
             lock.commit()
+            deadline = time.monotonic() + (60 if wait_for_sources else 0)
+            while not acquired and time.monotonic() < deadline:
+                time.sleep(2)
+                acquired = lock.execute(text("SELECT pg_try_advisory_lock(hashtext(:key))"),dict(key="company-news:"+source)).scalar()
+                lock.commit()
             if not acquired:
                 results.append(dict(source=source,status="already_running")); continue
             try:

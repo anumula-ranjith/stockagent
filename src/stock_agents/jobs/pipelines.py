@@ -39,7 +39,21 @@ PIPELINES = {
     "scores": ("preflight", "validate", "scores", "publish"),
     "validate": ("preflight", "validate"),
 }
-OPTIONAL = {"providers", "insider", "short_selling", "news", "sentiment"}
+class IncompleteStage(RuntimeError):
+    """A completed request has not produced a complete usable stage."""
+
+
+def require_complete(result):
+    if not isinstance(result, dict):
+        raise IncompleteStage("Stage returned no structured outcome")
+    if result.get("status", "ok") not in ("ok", "success"):
+        raise IncompleteStage("Stage has incomplete coverage")
+    for key in ("errors", "failures", "vendor_errors", "missing", "missing_prices", "missing_adjusted",
+                "missing_sectors", "invalid_prices", "unresolved", "pending", "unavailable", "unmatched_volume",
+                "errors_count", "failures_count", "missing_count", "unresolved_count"):
+        if result.get(key):
+            raise IncompleteStage("Stage reports unresolved inputs")
+
 
 
 @lru_cache(maxsize=1)
@@ -184,13 +198,19 @@ def execute(run_id):
             if attempt > 3:
                 set_run(run_id, status="failed", error="Worker recovery limit reached; retry manually", finished_at=datetime.now(UTC))
                 return
+            from stock_agents.storage.publication import prepare, dataset, promote
+            try:
+                candidate = prepare(sync_engine(), run_id, row['trade_date']) if row['pipeline']=='daily' else None
+            except Exception:
+                set_run(run_id,status="failed",error="Candidate creation failed; published data unchanged",finished_at=datetime.now(UTC))
+                raise
             stages = list(row["stages"] or [])
             set_run(run_id, status="running", attempt=attempt, started_at=row["started_at"] or datetime.now(UTC),
                     heartbeat_at=datetime.now(UTC), error=None, next_attempt_at=None)
             heartbeat = Thread(target=_heartbeat, args=(run_id, stopped), daemon=True)
             heartbeat.start()
             for name in PIPELINES[row["pipeline"]]:
-                if any(s["name"] == name and s["status"] in ("success", "partial", "skipped") for s in stages):
+                if any(s["name"] == name and s["status"] == "success" for s in stages):
                     continue
                 cancel = lock.scalar(select(table.c.cancel_requested).where(table.c.id == run_id))
                 lock.commit()
@@ -202,13 +222,17 @@ def execute(run_id):
                 stages.append(stage)
                 set_run(run_id, stages=stages)
                 try:
-                    if name == "angel_quotes":
-                        def progress(snapshot):
-                            stage["result"] = snapshot
-                            set_run(run_id, stages=stages, heartbeat_at=datetime.now(UTC))
-                        result = run_stage(name, row["trade_date"], progress=progress)
-                    else:
-                        result = run_stage(name, row["trade_date"])
+                    with dataset(candidate):
+                        if name == "publish" and candidate:
+                            result={"status":"ok","candidate":candidate}
+                        elif name == "angel_quotes":
+                            def progress(snapshot):
+                                stage["result"] = snapshot
+                                set_run(run_id, stages=stages, heartbeat_at=datetime.now(UTC))
+                            result = run_stage(name, row["trade_date"], progress=progress)
+                        else:
+                            result = run_stage(name, row["trade_date"])
+                    stage["result"] = result
                     state = result.get("status", "ok")
                     if state == "awaiting_quota":
                         retry_at = datetime.fromisoformat(result["retry_at"])
@@ -216,28 +240,40 @@ def execute(run_id):
                             raise ValueError("Invalid quota retry time")
                         stage.update(status="retrying", result=result, finished_at=datetime.now(UTC).isoformat())
                         set_run(run_id, stages=stages, status="retrying", error=QUOTA_WAIT,
-                            next_attempt_at=retry_at, finished_at=None)
+                            next_attempt_at=retry_at, finished_at=None, attempt=attempt-1)
                         return
                     if state in ("busy", "awaiting_exchange", "awaiting_data"):
                         raise RuntimeError("Source data is not ready or another writer is active")
-                    stage.update(status="partial" if state in ("partial", "warning") else "skipped" if state == "skipped" else "success", result=result)
+                    require_complete(result)
+                    stage.update(status="success", result=result)
                 except Exception as exc:
                     logging.getLogger(__name__).error("Pipeline %s stage %s failed: %s sqlstate=%s",
                         run_id, name, type(exc).__name__, getattr(getattr(exc, "orig", None), "pgcode", None))
                     # Vendor payloads and exception messages can contain keys/SQL; expose type only.
-                    stage.update(status="partial" if name in OPTIONAL else "failed",
-                                 error=f"{type(exc).__name__}: stage did not complete; check service logs and source configuration")
-                    if name not in OPTIONAL:
-                        retry = attempt < 3 and isinstance(exc, (RuntimeError, TimeoutError, ConnectionError, OperationalError))
-                        stage["finished_at"] = datetime.now(UTC).isoformat()
-                        set_run(run_id, stages=stages, status="retrying" if retry else "failed",
-                                error=stage["error"], next_attempt_at=datetime.now(UTC)+timedelta(minutes=5) if retry else None,
-                                finished_at=None if retry else datetime.now(UTC))
-                        return
+                    stage.update(status="failed",
+                                 error=f"{type(exc).__name__}: {name} did not complete; inspect stage result and source configuration")
+                    retry = attempt < 3 and not isinstance(exc, (ValueError, TypeError, KeyError))
+                    stage["finished_at"] = datetime.now(UTC).isoformat()
+                    set_run(run_id, stages=stages, status="retrying" if retry else "failed",
+                            error=stage["error"], next_attempt_at=datetime.now(UTC)+timedelta(minutes=5) if retry else None,
+                            finished_at=None if retry else datetime.now(UTC))
+                    return
                 stage["finished_at"] = datetime.now(UTC).isoformat()
                 set_run(run_id, stages=stages, heartbeat_at=datetime.now(UTC))
-            status = "partial" if any(s["status"] in ("partial", "skipped") for s in stages) else "success"
-            set_run(run_id, status=status, stages=stages, finished_at=datetime.now(UTC))
+            status = "success"
+            if candidate:
+                try:
+                    promote(sync_engine(), run_id, stages)
+                except Exception:
+                    set_run(run_id,status="failed",error="Atomic publication did not commit; previous release retained",finished_at=datetime.now(UTC))
+                    raise
+                try:
+                    from stock_agents.jobs.queue import _redis, redis_url
+                    _redis(redis_url()).incr("quantora:market-generation")
+                except Exception:
+                    logging.getLogger(__name__).warning("Publication committed; cache signal unavailable")
+            else:
+                set_run(run_id, status=status, stages=stages, finished_at=datetime.now(UTC))
         finally:
             stopped.set()
             lock.rollback()

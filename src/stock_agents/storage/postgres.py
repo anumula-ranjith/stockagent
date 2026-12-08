@@ -548,6 +548,8 @@ def database_url(driver: str = "asyncpg", value: str | None = None) -> URL:
 def _engine() -> AsyncEngine:
     engine = create_async_engine(database_url(), pool_pre_ping=True, hide_parameters=True)
     instrument_engine(engine.sync_engine)
+    from stock_agents.storage.publication import install
+    install(engine.sync_engine)
     return engine
 
 

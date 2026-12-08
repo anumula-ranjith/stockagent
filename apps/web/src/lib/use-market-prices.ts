@@ -8,6 +8,7 @@ export function useMarketPrices(id:string, tickers:string, scope:"watchlist"|"su
   useEffect(()=>{
     if(!id || !tickers) return;
     let ended=false;
+    let published=false;
     let socket:WebSocket|undefined;
     let timer:ReturnType<typeof setTimeout>;
     const controller=new AbortController();
@@ -23,9 +24,10 @@ export function useMarketPrices(id:string, tickers:string, scope:"watchlist"|"su
         socket.onopen=()=>socket?.send(ticket);
         socket.onmessage=event=>{
           const packet=JSON.parse(event.data);
-          update(packet.error || (packet.mode==="ticks" ? "Angel One · streaming prices" : "Angel One · quote snapshots every 10 seconds"),packet.quotes);
+          published=packet.mode==="published";
+          update(packet.error || (published ? "Published market snapshot" : packet.mode==="ticks" ? "Angel One · streaming prices" : "Angel One · quote snapshots every 10 seconds"),packet.quotes);
         };
-        socket.onclose=()=>{if(!ended){update("Price stream disconnected");timer=setTimeout(connect,5000);}};
+        socket.onclose=()=>{if(!ended&&!published){update("Price stream disconnected");timer=setTimeout(connect,5000);}};
       } catch {if(!ended){update("Price stream unavailable");timer=setTimeout(connect,15000);}}
     }
     void connect();

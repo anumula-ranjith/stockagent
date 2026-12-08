@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { isIP } from "node:net";
 
 const origin = new URL(process.env.API_ORIGIN || "http://127.0.0.1:8701");
-const reads = /^(market-signals\/[^/]+|company-news(?:\/(?:companies|latest|export\.csv))?|market-feed\/stock\/[^/]+\/(?:quote|candles|derivatives)|admin\/(?:angel-one(?:\/scheduled-runs)?|factor-coverage|overview|runs(?:\/[0-9a-f-]+)?|schedules|quality|users|audit)|screener\/market-status|health|me|universe|combine|ranker\/(?:snapshot|latest)|backtest\/latest|(?:prices|news|news-status|scores|agents|sentiment|jobs|stock-memberships|stock-profile)\/[^/]+|portfolios(?:\/[^/]+)?|watchlists(?:\/[^/]+)?|brokers\/angel-one\/snapshot)$/;
+const reads = /^(market-release|company-description\/(?:india|us)\/[^/]+|market-signals\/[^/]+|company-news(?:\/(?:companies|latest|export\.csv))?|market-feed\/provisional\/[^/]+|market-feed\/stock\/[^/]+\/(?:quote|candles|derivatives)|admin\/(?:angel-one(?:\/scheduled-runs)?|factor-coverage|overview|runs(?:\/[0-9a-f-]+)?|schedules|quality|users|audit)|screener\/(?:market-status|technical-coverage)|health|me|universe|combine|ranker\/(?:snapshot|latest)|backtest\/latest|(?:prices|news|news-status|scores|agents|sentiment|jobs|stock-memberships|stock-profile)\/[^/]+|portfolios(?:\/[^/]+)?|watchlists(?:\/[^/]+)?|brokers\/angel-one\/snapshot)$/;
 const writes = /^(market-feed\/subscribe\/[^/]+|market-feed\/watchlist\/[0-9a-f-]+|admin\/(?:angel-one\/connect|runs(?:\/[0-9a-f-]+\/(?:retry|cancel))?|schedules\/(?:morning|evening)|users\/[0-9a-f-]+\/role)|stock-memberships\/[^/]+\/watchlists|login|logout|signup|register|verify-email|account\/username|resend-verification|forgot-password|reset-password|change-password|backtest\/run|screener\/(?:run|export|email)|ranker\/(?:snapshot|backtest)|(?:ranker|screener)\/stock\/[^/]+|portfolios(?:\/[^/]+(?:\/entries(?:\/[^/]+)?)?)?|watchlists(?:\/[^/]+(?:\/items\/[^/]+)?)?|brokers\/angel-one\/(?:sync|snapshot))$/;
 
 export async function proxy(request: NextRequest, segments: string[], operations = false) {
@@ -11,7 +11,7 @@ export async function proxy(request: NextRequest, segments: string[], operations
   }
   const path = segments.map(encodeURIComponent).join("/");
   const read = request.method === "GET" || request.method === "HEAD";
-  const usMarket = read ? /^us\/(?:market|watchlist|news|stock\/[A-Z0-9.-]{1,15}\/(?:candles|news|options|agents))$/.test(path) : (request.method === "POST" && (path === "us/subscribe" || path === "us/screener/run")) || (["PUT","DELETE"].includes(request.method) && /^us\/watchlist\/[A-Z0-9.-]{1,15}$/.test(path));
+  const usMarket = read ? /^us\/(?:market|watchlist|news|stock\/[A-Z0-9.-]{1,15}\/(?:candles|news|options|agents|highlights))$/.test(path) : (request.method === "POST" && (path === "us/subscribe" || path === "us/screener/run" || /^us\/indicators\/[A-Z0-9.-]{1,15}$/.test(path))) || (["PUT","DELETE"].includes(request.method) && /^us\/watchlist\/[A-Z0-9.-]{1,15}$/.test(path));
   const dailyPicks = read ? /^ranker\/daily-picks(?:\/\d{4}-\d{2}-\d{2})?$/.test(path)
     : (request.method === "POST" && path === "ranker/daily-picks")
       || (["PUT","DELETE"].includes(request.method) && path === "ranker/daily-picks/schedule");
@@ -44,7 +44,7 @@ export async function proxy(request: NextRequest, segments: string[], operations
   destination.search = request.nextUrl.search;
   const headers = new Headers();
   for (const name of ["content-type", "x-stock-agents-request", "x-bootstrap-signup-token", "x-requested-with",
-    "x-request-id", "traceparent", "tracestate"]) {
+    "x-market-release", "x-request-id", "traceparent", "tracestate"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
@@ -86,7 +86,7 @@ export async function proxy(request: NextRequest, segments: string[], operations
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": operations && upstream.headers.get("content-type")?.startsWith("text/html") ? "SAMEORIGIN" : "DENY",
   });
-  for (const name of ["content-type", "www-authenticate", "retry-after", "content-disposition", "x-request-id"]) {
+  for (const name of ["content-type", "www-authenticate", "retry-after", "content-disposition", "x-market-release", "x-request-id"]) {
     const value = upstream.headers.get(name);
     if (value) returned.set(name, value);
   }

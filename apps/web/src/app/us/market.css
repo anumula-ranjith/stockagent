@@ -20,3 +20,12 @@
 .us-board td,.us-board th {white-space:nowrap}
 .us-news {padding:14px 20px;display:grid;gap:12px}.us-news li {display:grid;gap:4px;border-bottom:1px solid var(--line);padding-bottom:10px}
 .us-board button:disabled {opacity:.55}
+
+.dossier .us-chart-settings {padding:10px 18px;color:var(--ink-2)}
+.dossier .us-chart-settings summary {cursor:pointer;font-size:13px;font-weight:600}
+.dossier .us-chart-settings .us-toolbar {padding-inline:0;border:0}
+.dossier .us-toolbar input {width:74px}
+.dossier .us-tabs {display:flex;gap:4px;border-radius:10px;background:var(--canvas);padding:3px}
+.dossier .us-tabs button {border:0;background:transparent;border-radius:7px;padding:5px 9px;color:var(--ink-2);font:inherit;font-size:12px}
+.dossier .us-tabs button[aria-pressed=true] {background:var(--panel);color:var(--ink);box-shadow:var(--sh-1)}
+.dossier .us-news li:last-child {border:0}

@@ -74,6 +74,18 @@
 }
 
 .results { min-width:0; }
+.provisional {
+  border:1px solid var(--line);
+  border-left:3px solid var(--accent);
+  border-radius:var(--radius);
+  background:var(--panel);
+  padding:14px 18px;
+  margin-bottom:16px;
+  font-size:13px;
+  line-height:1.6;
+}
+.provisional strong { display:block; }
+.provisional p { margin-top:4px; color:var(--muted); }
 .stats {
   overflow:clip;
   border-radius:var(--radius);

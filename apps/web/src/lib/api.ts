@@ -42,8 +42,49 @@ function validationDetails(detail: unknown): string | undefined {
   return [...new Set(messages)].join(". ") || undefined;
 }
 
+// All research requests share one pin until the server publishes another complete release.
+let publication: Promise<string | undefined> | undefined;
+let recoveringPublication = false;
+
+async function latestMarketRelease(signal?: AbortSignal): Promise<string | undefined> {
+  const base = (process.env.NEXT_PUBLIC_API_BASE || "/backend").replace(/\/$/, "");
+  const response = await fetch(base + "/market-release", {credentials: "same-origin", cache: "no-store", signal});
+  if (!response.ok) throw new ApiError(response.status, "Unable to verify the published market dataset.");
+  const data = await response.json();
+  if (data.enabled === false) return undefined;
+  const version = data.release?.schema_name;
+  if (data.enabled !== true || typeof version !== "string" || !version.trim())
+    throw new ApiError(503, "Waiting for a complete published market dataset.");
+  return version;
+}
+
+export async function pinnedMarketRelease(): Promise<string | undefined> {
+  if (typeof window === "undefined") return undefined;
+  publication ??= latestMarketRelease().catch(error => {
+    publication = undefined;
+    recoveringPublication = true;
+    throw error;
+  });
+  return publication;
+}
+
+export async function refreshMarketRelease(signal: AbortSignal): Promise<boolean> {
+  const hadPin = !!publication;
+  const previous = await pinnedMarketRelease();
+  const latest = hadPin ? await latestMarketRelease(signal) : previous;
+  if (signal.aborted || (previous && !latest)) return false;
+  const changed = previous !== latest || recoveringPublication;
+  if (changed) publication = Promise.resolve(latest);
+  recoveringPublication = false;
+  return changed;
+}
+
 export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
+  if(!/^\/(us|company-news|company-description\/us|screener\/(?:market-status|technical-coverage)|me|admin|login|logout|signup|register|account|health|market-release|forgot-password|reset-password|verify-email|resend-verification|change-password)(\/|$)/.test(path.split('?')[0])){
+    const release=await pinnedMarketRelease();
+    if(release)headers.set('X-Market-Release',release);
+  }
   if (init.method && !["GET", "HEAD"].includes(init.method.toUpperCase())) headers.set("X-Stock-Agents-Request", "1");
   if (typeof init.body === "string") headers.set("Content-Type", "application/json");
   const base = (process.env.NEXT_PUBLIC_API_BASE || "/backend").replace(/\/$/, "");
@@ -56,6 +97,10 @@ export async function apiResponse(path: string, init: RequestInit = {}): Promise
     throw new ApiError(response.status, response.status === 429
       ? "Rate limit reached. Try again later."
       : detail || (response.status === 422 ? "Check the inputs and try again." : `The server returned HTTP ${response.status}. Try again or report this status if it persists.`));
+  }
+  const pinned=headers.get('X-Market-Release');
+  if(pinned && response.headers.get('X-Market-Release')!==pinned){
+    throw new ApiError(503,'The response does not match this published market version. Refresh the page.');
   }
   return response;
 }

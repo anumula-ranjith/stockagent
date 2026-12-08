@@ -33,7 +33,13 @@ def _backtest(job_id: str, payload: dict, submitted: datetime) -> tuple[dict, st
     from stock_agents.engine.backtest import run_backtest
     from stock_agents.storage.s3 import put_backtest
 
-    with connect(read_only=True) as conn:
+    from stock_agents.storage.publication import dataset, current
+    release=payload.get('market_release')
+    if not release and config.load_settings().env('ATOMIC_MARKET_PUBLICATION','false').lower()=='true':
+        published=current(sync_engine())
+        if not published:raise RuntimeError('No complete published market dataset')
+        release=published['schema_name']
+    with dataset(release), connect(read_only=True) as conn:
         if "ranker" in payload:
             from stock_agents.engine.ranker_replay import Replay, replay
 

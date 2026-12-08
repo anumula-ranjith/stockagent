@@ -204,3 +204,14 @@ def test_latest_seven_exact_stock_preserves_archive(news_db):
         assert client.get("/company-news/latest?symbol=UNKNOWN").json()==[]
         archive=client.get("/company-news",params=dict(symbol="PAYTM",start="2020-01-01",end="2020-01-10")).json()
         assert archive["total"]==10
+
+
+def test_nse_missing_sequence_retains_notice_with_stable_identity():
+    row=filing();row['seq_id']=None;row['attchmntFile']=None
+    a=ingest.parse_nse([row],'sme')[0]
+    assert a['source_key'].startswith('content:')
+    assert a['source_key']==ingest.parse_nse([row],'sme')[0]['source_key']
+    row['attchmntText']='Corrected clarification'
+    assert a['source_key']!=ingest.parse_nse([row],'sme')[0]['source_key']
+    row['symbol']=None
+    with pytest.raises(ValueError):ingest.parse_nse([row],'sme')

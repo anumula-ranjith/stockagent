@@ -38,7 +38,23 @@ const format = (value?:string|null) => value ? new Date(value).toLocaleString("e
 
 const label = (value:string) => value.replaceAll("_"," ");
 
-const tabs = ["Overview","Pipelines","Schedules","Data quality","Users","Audit"] as const;
+const dailyLabels: Record<string, string> = {
+  preflight: "Check services",
+  reference: "Refresh companies, sectors and index membership",
+  eod: "Import final prices and adjustments",
+  providers: "Refresh FactSet and EODHD inputs",
+  insider: "Import NSE insider filings",
+  short_selling: "Import NSE short-selling activity",
+  news: "Refresh publisher headlines and NSE announcements",
+  sentiment: "Calculate headline sentiment",
+  validate: "Validate price and sector coverage",
+  scores: "Recalculate rankings",
+  publish: "Publish the verified dashboard",
+};
+
+type FactorCoverage = {session:string|null;members:number;factors:{tab:string;factor:string;available:number;pending:string[]}[]};
+
+const tabs = ["Daily update","Overview","Pipelines","Schedules","Data quality","Users","Audit"] as const;
 
 
 
@@ -48,7 +64,7 @@ export function AdminPortal() {
 
   const allowed=!!session.data?.is_admin;
 
-  const [tab,setTab]=useState<typeof tabs[number]>("Overview");
+  const [tab,setTab]=useState<typeof tabs[number]>("Daily update");
 
   const [pipeline,setPipeline]=useState("daily"), [day,setDay]=useState("");
 
@@ -74,11 +90,14 @@ export function AdminPortal() {
 
     queryFn:()=>api<{total:number;items:Run[]}>(`/admin/runs?offset=${offset}${status?"&status="+status:""}`),refetchInterval:5000});
 
-  const detail=useQuery({queryKey:[...key,"run",selected],enabled:allowed&&!!selected&&tab==="Pipelines",
+  const detail=useQuery({queryKey:[...key,"run",selected],enabled:allowed&&!!selected&&(tab==="Pipelines"||tab==="Daily update"),
 
     queryFn:()=>api<Run>("/admin/runs/"+selected),refetchInterval:q=>q.state.data&&active(q.state.data.status)?2000:false});
 
   const schedules=useQuery({queryKey:[...key,"schedules"],enabled:allowed&&(tab==="Schedules"||tab==="Overview"),queryFn:()=>api<Schedule[]>("/admin/schedules")});
+
+  const factors=useQuery({queryKey:[...key,"factor-coverage"],enabled:allowed&&tab==="Daily update",
+    queryFn:()=>api<FactorCoverage>("/admin/factor-coverage"),refetchInterval:60000});
 
   const quality=useQuery({queryKey:[...key,"quality"],enabled:allowed&&tab==="Data quality",queryFn:()=>api<Quality>("/admin/quality")});
 
@@ -106,7 +125,7 @@ export function AdminPortal() {
 
     setMessage(data.pipeline?"Pipeline request accepted. Follow completion in run history.":"Changes saved.");
 
-    if(data.id && data.pipeline){setSelected(data.id);setTab("Pipelines");}
+    if(data.id && data.pipeline){setSelected(data.id);if(tab!=="Daily update")setTab("Pipelines");}
 
     void client.invalidateQueries({queryKey:key});void client.invalidateQueries({queryKey:["session"]});
 
@@ -153,6 +172,50 @@ export function AdminPortal() {
 
     </section>}
 
+    {tab==="Daily update"&&<>
+      <section className="surface">
+        <h2>Daily NSE update</h2>
+        <p className="subtle">Run the full update for a completed trading session. The worker runs each step in order and publishes after validation.</p>
+        {overview.isError?<State error>{overview.error.message}</State>:!overview.data?<State>Loading daily workflow…</State>:<>
+          <div className={s.row}>
+            <label className="field">Trading session<input type="date" value={day||overview.data.latest_session} max={overview.data.latest_session} onChange={e=>setDay(e.target.value)}/></label>
+            <Button disabled={write.isPending||!!overview.data.active_runs||!!day&&day>overview.data.latest_session} onClick={()=>start("daily")}>{write.isPending?"Submitting…":"Run daily update"}</Button>
+            <Button variant="secondary" onClick={()=>setTab("Schedules")}>Manage schedules</Button>
+          </div>
+          {!overview.data.services.worker&&<p role="alert" className={s.warning}>The worker is offline. A submitted update will wait for the worker.</p>}
+          {!!overview.data.active_runs&&<p role="status">A market update is already in progress.</p>}
+          {(()=>{
+            const run=current?.pipeline==="daily"?current:overview.data.latest_run?.pipeline==="daily"?overview.data.latest_run:null;
+            return <>
+              {run&&<div className={s.row}><p>{run.trade_date} <Badge status={run.status}/></p>
+                {run.next_attempt_at&&<p>Next retry {format(run.next_attempt_at)} IST</p>}
+                {["failed","partial","cancelled"].includes(run.status)&&<Button variant="secondary" disabled={write.isPending||!!overview.data.active_runs} onClick={()=>write.mutate({path:`/admin/runs/${run.id}/retry`})}>Retry daily update</Button>}
+              </div>}
+              {run?.error&&<p role="alert" className={s.warning}>{run.error}</p>}
+              <ol className={s.flow}>{(overview.data.pipelines.daily??[]).map(name=>{
+                const stage=run?.stages.find(item=>item.name===name);
+                return <li key={name}><div className={s.row}><span>{dailyLabels[name]??label(name)}</span><Badge status={stage?.status??"waiting"}/></div>
+                  {stage?.error&&<p className={s.error}>{stage.error}</p>}
+                  {stage?.result&&<details className={s.stage}><summary>Step results</summary><pre>{JSON.stringify(stage.result,null,2)}</pre></details>}
+                </li>;
+              })}</ol>
+            </>;
+          })()}
+        </>}
+      </section>
+      <section className="surface"><h2>Pending ranking inputs</h2>
+        {factors.isError?<State error>{factors.error.message}</State>:!factors.data?<State>Loading factor coverage…</State>:!factors.data.session?<State>No dated factor coverage report is available.</State>:<>
+          <p className="subtle">Coverage report for {factors.data.session} · {factors.data.members} Nifty 500 stocks</p>
+          <label className="field">Filter pending tickers<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+          {factors.data.factors.filter(field=>field.pending.some(ticker=>ticker.includes(search.trim().toUpperCase()))).map(field=><details className={s.stage} key={field.tab+"/"+field.factor}>
+            <summary>{field.tab} · {label(field.factor)} · {field.pending.length} pending</summary>
+            <p>{field.pending.filter(ticker=>ticker.includes(search.trim().toUpperCase())).join(", ")}</p>
+          </details>)}
+        </>}
+        <p><a className="text-link" href="/dashboard?tab=technical">View after-close indicator coverage</a></p>
+      </section>
+    </>}
+
     {tab==="Overview"&&<>
 
       {overview.isError?<State error>{overview.error.message}</State>:!overview.data?<State>Loading operations…</State>:<>
@@ -167,7 +230,7 @@ export function AdminPortal() {
 
           <p>7:00 AM catches up the previous completed session. 6:30 PM updates after market close. Weekends and holidays resolve to the latest NSE session. Source delays are reported and retried.</p>
 
-          <p className="subtle">Optional unavailable sources produce a partial result. A queued run is not a completed update. Cancellation takes effect between stages and keeps committed data.</p>
+          <p className="subtle">Every stage must complete before scores and the refresh signal are published. Incomplete sources retry up to three attempts, then remain failed for review. Historical partial runs remain in the audit history. Full daily runs publish one immutable dataset atomically. A failure or cancellation keeps the previous published dataset active; checkpoints remain isolated. Partial/manual refresh jobs stay staged until the next full daily publication.</p>
 
           <Button onClick={()=>setTab("Pipelines")}>Manage pipelines</Button></section>
 

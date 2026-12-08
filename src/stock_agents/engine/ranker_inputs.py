@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from stock_agents.common.price_basis import indicator_closes
+from stock_agents.common.price_basis import CHART_CANDLE_FILTER, CHART_CANDLE_ORDER, indicator_closes
 from stock_agents.storage.warehouse import Warehouse
 
 # Keep licensed vendor fields out of the interactive factor tables and downloads.
@@ -110,7 +110,8 @@ def _price_factors_aligned(bars: pd.DataFrame, tickers: pd.Index) -> pd.DataFram
 
 
 def snapshot_inputs(
-    conn: Warehouse, asof: date, *, cohort_date: date | None = None, subject: str | None = None
+    conn: Warehouse, asof: date, *, cohort_date: date | None = None, subject: str | None = None,
+    capture: dict | None = None, chart_prices: bool = False,
 ):
     observed = cohort_date or asof
     members = [r[0] for r in conn.execute(MEMBERS, [observed] * 3).fetchall()]
@@ -134,20 +135,30 @@ def snapshot_inputs(
         names = pd.Index(sorted([*members, subject]), name="ticker")
         pool_query += " UNION SELECT ticker FROM symbology WHERE ticker=?"
         pool_args.append(subject)
+    price_filter = CHART_CANDLE_FILTER if chart_prices else f"(adj_close>0 OR (source='angel_one' AND close>0)) AND volume>0 AND {PUBLIC_SOURCE}"
+    price_order = CHART_CANDLE_ORDER if chart_prices else """(source='nse_bhavcopy' AND adj_close>0) DESC NULLS LAST,
+                         (source='angel_one') DESC,(source='eodhd') DESC,known_date DESC,source"""
     bars = _frame(
         conn,
         f"""WITH members AS ({pool_query})
             SELECT date,ticker,adj_close,close,high,low,volume,source FROM (
               SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.ticker, date
-                ORDER BY (source='nse_bhavcopy' AND adj_close>0) DESC NULLS LAST,
-                         (source='angel_one') DESC,(source='eodhd') DESC,known_date DESC,source) rn
+                ORDER BY {price_order}) rn
               FROM prices_daily p JOIN members USING(ticker)
-              WHERE date BETWEEN ? AND ? AND known_date<=? AND (adj_close>0 OR (source='angel_one' AND close>0)) AND volume>0 AND {PUBLIC_SOURCE}
+              WHERE date BETWEEN ? AND ? AND known_date<=? AND {price_filter}
             ) chosen WHERE rn=1""",
-        pool_args + [asof - timedelta(days=420), asof, observed],
+        pool_args + [asof - timedelta(days=1100 if chart_prices else 420), asof, observed],
         ["date", "ticker", "adj_close", "close", "high", "low", "volume", "source"],
     )
-    bars["adj_close"] = indicator_closes(bars)
+    provisional = None
+    if capture and capture["trade_date"] <= asof and (bars.empty or capture["trade_date"] > bars.date.max()):
+        updates = [{"date": capture["trade_date"], "ticker": ticker, "close": q["price"],
+                    "high": q["high"], "low": q["low"], "volume": q["volume"], "source": "angel_one"}
+                   for ticker in names if (q := capture["payload"].get(ticker))]
+        if updates:
+            bars = pd.concat([bars, pd.DataFrame(updates)], ignore_index=True)
+            provisional = capture["revision"]
+    bars["adj_close"] = indicator_closes(bars, chart_basis=chart_prices)
     if comparison_subject and not bars.empty:
         reference_sessions = bars.loc[bars.ticker != comparison_subject, "date"]
         if not reference_sessions.empty:
@@ -283,6 +294,7 @@ def snapshot_inputs(
         sector_returns = frame.loc[members].groupby("sector")["ret_20d"].mean()
         frame["hot_sector"] = frame["sector"].map(sector_returns)
     frame.attrs["protected"] = protected
+    frame.attrs["provisional_revision"] = provisional
     if comparison_subject:
         frame.attrs["comparison_subject"] = comparison_subject
     return frame, None if bars.empty else bars.date.max()

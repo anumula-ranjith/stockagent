@@ -240,3 +240,17 @@ def test_broker_indicator_price_keeps_each_tickers_last_verified_price_basis():
     observed = indicator_closes(bars)
     assert observed.iloc[:3].tolist() == [52, 30, 50]
     assert pd.isna(observed.iloc[3])
+
+def test_archive_adjustments_must_be_verified_for_price_indicators():
+    from stock_agents.common.price_basis import indicator_closes
+
+    bars = pd.DataFrame({
+        "ticker": ["A"] * 4,
+        "date": [1, 2, 3, 4],
+        "close": [20.0, 40.0, 42.0, 21.0],
+        "adj_close": [10.0, None, 10.5, 10.5],
+        "source": ["eodhd", "nse_bhavcopy_archive", "nse_bhavcopy_archive", "eodhd"],
+    })
+    prices = indicator_closes(bars)
+    assert pd.isna(prices[1])
+    assert prices[2] == 10.5

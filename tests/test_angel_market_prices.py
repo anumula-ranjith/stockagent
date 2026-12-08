@@ -55,6 +55,7 @@ def test_instrument_map_preserves_symbols_and_requires_unambiguous_nse_cash_toke
 
 
 def test_authenticated_batches_retry_only_reads_and_keep_master_public(monkeypatch):
+    monkeypatch.setenv("ANGEL_ONE_AUTH_MODE", "automatic")
     monkeypatch.setattr(angel_market.time, "time", lambda: 59)
     sleeps = []
     monkeypatch.setattr(angel_market.time, "sleep", sleeps.append)
@@ -109,6 +110,7 @@ def test_authenticated_batches_retry_only_reads_and_keep_master_public(monkeypat
 
 
 def test_rejected_credentials_are_sanitized_and_never_retried(monkeypatch):
+    monkeypatch.setenv("ANGEL_ONE_AUTH_MODE", "automatic")
     for suffix in ("API_KEY", "CLIENT_CODE", "PIN", "TOTP_SECRET"):
         monkeypatch.setenv("ANGEL_ONE_" + suffix, "JBSWY3DPEHPK3PXP")
     monkeypatch.setattr(

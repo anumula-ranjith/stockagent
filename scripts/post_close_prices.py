@@ -122,6 +122,13 @@ def valid_bar(row):
     return math.isfinite(volume) and volume >= 0 and low <= min(opening, close) <= max(opening, close) <= high
 
 
+def bar_quality(row):
+    """Prefer a complete traded bar, then a complete zero-volume bar, then a close only."""
+    if row is None or not valid_bar(row):
+        return 0
+    return 2 if positive(row.get("volume")) else 1
+
+
 def alpaca_bars(symbols, day, adjustment):
     """Read consolidated daily bars for exact symbols, leaving unsupported aliases unresolved."""
     start = datetime.combine(day, time.min, ET)
@@ -164,13 +171,20 @@ def us(day):
             record = dict(ticker=ticker, name=m["Name"], currency="USD", exchange=m["Exchange"],
                           security_type=m["Type"], source=source, endpoint=endpoint, date=str(day),
                           **{k: bar.get(k) for k in (*FIELDS, "adjusted_close")})
-            if ticker not in rows or not valid_bar(rows[ticker]) or valid_bar(record):
+            previous = rows.get(ticker)
+            previous_quality = bar_quality(previous)
+            if source == "alpaca_sip" and previous_quality == 1 and not math.isclose(
+                float(previous["close"]), float(record["close"]), rel_tol=0, abs_tol=1e-6
+            ):
+                # A conflicting consolidated close cannot confirm the exchange bar's missing volume.
+                return
+            if bar_quality(record) >= previous_quality:
                 rows[ticker] = record
 
     for bar in bulk:
         add(bar.get("code"), bar, "eodhd", "bulk")
-    gaps = sorted(t for t in names if t not in rows or not valid_bar(rows[t]))
-    if len(gaps) > len(names) // 5:
+    gaps = sorted(t for t in names if bar_quality(rows.get(t)) < 2)
+    if sum(bar_quality(rows.get(t)) == 0 for t in gaps) > len(names) // 5:
         raise RuntimeError("US bulk file appears incomplete; retry before per-symbol recovery")
     errors = []
 
@@ -186,7 +200,7 @@ def us(day):
                 errors.append({"source": "eodhd", "ticker": t, "error": error})
             for bar in bars:
                 add(t, bar, "eodhd", "individual")
-    gaps = sorted(t for t in names if t not in rows or not valid_bar(rows[t]))
+    gaps = sorted(t for t in names if bar_quality(rows.get(t)) < 2)
     if os.getenv("ALPACA_KEY_ID") and os.getenv("ALPACA_SECRET_KEY"):
         # The SIP endpoint accepts dots for share classes. Do not guess renamed tickers.
         eligible = [t for t in gaps if "-" not in t]
@@ -194,14 +208,19 @@ def us(day):
             group = eligible[i:i+50]
             try:
                 raw = alpaca_bars(group, day, "raw")
-                for t, b in raw.items():
-                    add(t, dict(date=str(day), open=b["o"], high=b["h"], low=b["l"],
-                                close=b["c"], volume=b["v"]), "alpaca_sip", "daily_bars")
-                if raw:
-                    for t, b in alpaca_bars(list(raw), day, "all").items():
-                        rows[t]["adjusted_close"] = b["c"]
             except requests.RequestException as e:
                 errors.append({"source": "alpaca_sip", "tickers": group, "error": type(e).__name__})
+                continue
+            adjusted = {}
+            if raw:
+                try:
+                    adjusted = alpaca_bars(list(raw), day, "all")
+                except requests.RequestException as e:
+                    errors.append({"source": "alpaca_sip", "tickers": sorted(raw), "error": type(e).__name__})
+            for t, b in raw.items():
+                add(t, dict(date=str(day), open=b["o"], high=b["h"], low=b["l"],
+                            close=b["c"], volume=b["v"], adjusted_close=adjusted.get(t, {}).get("c")),
+                    "alpaca_sip", "daily_bars")
 
     def emit(stream):
         writer = csv.DictWriter(stream, fieldnames=US_COLUMNS)

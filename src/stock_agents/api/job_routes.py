@@ -26,6 +26,9 @@ log = logging.getLogger(__name__)
 async def _enqueue(
     request: Request, session: Session, user: AdminUser, kind: str, payload: dict
 ) -> BacktestJobRef:
+    if kind == "backtest":
+        from stock_agents.storage.publication import scope
+        payload = {**payload, "market_release": scope.get()}
     correlation = request.state.request_id
     context = trace_headers()
     job = JobRun(

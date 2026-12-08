@@ -42,6 +42,8 @@ def rq_queue() -> Queue:
 def _sync_engine(url):
     engine = create_engine(url, pool_pre_ping=True, hide_parameters=True)
     instrument_engine(engine)
+    from stock_agents.storage.publication import install
+    install(engine)
     return engine
 
 

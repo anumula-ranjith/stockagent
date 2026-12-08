@@ -95,14 +95,15 @@ async def lifespan(_app: FastAPI):
                     screener._history.invalidate()
                     admin.quality_cache.invalidate()
                     generation = current
-                await asyncio.gather(
-                    asyncio.to_thread(ranker._cached_inputs, date.today(), 0),
-                    asyncio.to_thread(screener.cached_history),
-                )
+                if os.getenv("PRELOAD_MARKET_DATA") == "true":
+                    await asyncio.gather(
+                        asyncio.to_thread(ranker._cached_inputs, date.today(), 0),
+                        asyncio.to_thread(screener.cached_history),
+                    )
             except Exception:
                 pass  # Request handlers still report a failed cold load; retry on the next cycle.
             await asyncio.sleep(60)
-    warmer = asyncio.create_task(warm_market()) if os.getenv("PRELOAD_MARKET_DATA") == "true" else None
+    warmer = asyncio.create_task(warm_market())
     try:
         yield
     finally:
@@ -114,6 +115,17 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="stock-agents", version="0.3.0", lifespan=lifespan)
+from stock_agents.api.publication import PublishedMarket, enabled as publication_enabled
+app.add_middleware(PublishedMarket)
+
+@app.get("/market-release")
+async def published_release():
+    from stock_agents.storage.publication import current
+    from stock_agents.jobs.queue import sync_engine
+    if not publication_enabled():return {"enabled":False}
+    release=await run_in_threadpool(current,sync_engine())
+    return {"enabled":True,"release":release}
+
 app.state.limiter = auth.limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(auth.router)
@@ -230,12 +242,13 @@ def email_screen(request: Request, body: ScreenEmail, user: CurrentUser, compani
 async def prices(
     ticker: str, db: OperationalDB, days: int = Query(90, ge=1, le=3650)
 ) -> list[dict[str, Any]]:
+    from stock_agents.common.price_basis import CHART_CANDLE_FILTER, CHART_CANDLE_ORDER
     rows = await db.fetch(
-        """SELECT DISTINCT ON (date) date, open, high, low, close, adj_close, volume, source
+        f"""SELECT DISTINCT ON (date) date, open, high, low, close, adj_close, volume, source
            FROM prices_daily
            WHERE ticker = :ticker AND date BETWEEN :cutoff AND :today AND known_date <= :today
-             AND (volume > 0 OR volume IS NULL) AND LOWER(TRIM(source)) NOT LIKE 'factset%'
-           ORDER BY date, (source='angel_one') DESC, (source='eodhd') DESC, known_date DESC, source""",
+             AND {CHART_CANDLE_FILTER}
+           ORDER BY date, {CHART_CANDLE_ORDER}""",
         ticker=ticker.upper(),
         cutoff=date.today() - timedelta(days=days),
         today=date.today(),

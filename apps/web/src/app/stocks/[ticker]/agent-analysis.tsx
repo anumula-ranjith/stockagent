@@ -1,5 +1,6 @@
 "use client";
 
+import {ScoreBridge} from "@/components/score-bridge";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "@/components/providers";
 import { SignInNotice, State } from "@/components/presentation";
@@ -79,7 +80,7 @@ function AgentCard({result,comparison}:{result:AgentResult;comparison:boolean}) 
   return <article className={s.agent} data-agent={result.agent}>
     <div className={s.heading}><div><h3>{agentLabels[result.agent]}</h3>
       <span>{result.rank==null?"Unranked":"Rank "+result.rank+" of "+result.peers}</span></div>
-      <div className={s.score}><strong>{score(result.score)}</strong><small>/ 100</small></div></div>
+      <div className="miniRing" style={{background:`conic-gradient(var(--agentColor) ${result.score??0}%,var(--line-soft) 0)`}}><strong>{score(result.score)}</strong></div></div>
     <p className={s.reading}>{result.reading}</p>
     <dl className={s.stats}><div><dt>Scoreable factors</dt><dd>{result.observed} / {result.enabled}</dd></div>
       <div><dt>Composite weight</dt><dd>{percent(result.share)}</dd></div>
@@ -93,23 +94,29 @@ function AgentCard({result,comparison}:{result:AgentResult;comparison:boolean}) 
   </article>;
 }
 
-export function AgentAnalysis({ticker,settings,asof}:{ticker:string;settings?:Settings;asof?:string}) {
+export function AgentAnalysis({ticker,settings,asof,summary=false}:{summary?:boolean;ticker:string;settings?:Settings;asof?:string}) {
   const session = useSession();
   const path = "/ranker/stock/"+encodeURIComponent(ticker)+(asof?"?asof="+encodeURIComponent(asof):"");
   const report = useQuery({queryKey:["stock-agent-analysis",session.data?.id,ticker,settings??null,asof??null],enabled:!!session.data,
     queryFn:({signal})=>api<Result>(path,{method:"POST",body:JSON.stringify(settings??{}),signal})});
   const data = report.data;
+  if (summary) {
+    const composite=data?.composite;
+    return <aside className="card compositePanel"><h2>Composite score</h2>
+      {composite ? <><div className="ring-wrap"><div className="scoreRing" style={{background: `conic-gradient(var(--brand) ${composite.score??0}%,var(--line-soft) 0)`}}><div><b>{score(composite.score)}</b><small>out of 100</small></div></div>
+      <div className="rank"><b>Rank {composite.rank??"—"} of {composite.peers}</b><span>{data?.sector} · {data?.asof}</span><p>{bookName(composite.selection)}</p></div></div>
+      <ScoreBridge entries={(data?.agents??[]).map(a=>({label:agentLabels[a.agent],delta:a.composite_contribution}))} total={composite.score}/>
+      <p className="note">{composite.reading}</p></> : <State>{report.isPending?"Loading score…":"Score unavailable."}</State>}</aside>;
+  }
   return <section className={s.section} aria-label="Four-agent analysis">
-    <div className={s.intro}><h2>Four-agent analysis</h2>
+    <div className={s.intro}><h2>Agent readings</h2>
       {data && <span>Ranking date {data.asof}{data.price_date?" · Market close "+data.price_date:""}</span>}</div>
     {session.isPending ? <State>Checking your session…</State> : session.isError ? <State error>Session unavailable.</State>
       : !session.data ? <SignInNotice next={"/stocks/"+encodeURIComponent(ticker)}>Sign in to view the four-agent analysis.</SignInNotice>
       : report.isError ? <State error>{report.error.message} <button className="text-link" onClick={()=>void report.refetch()}>Retry</button></State>
       : !data ? <State>Calculating agent evidence…</State>
       : !data.in_universe && !data.peer_comparison ? <State>{data.universe ? "No eligible directory or membership record was found for "+ticker+" on this date." : "Nifty 500 membership is unavailable for this date."}</State>
-      : data.composite && <><div className={s.composite}><div className={s.compositeScore}><span>{data.peer_comparison?"Comparison score":"Composite score"}</span><strong>{score(data.composite.score)}<small> / 100</small></strong></div>
-        <div className={s.verdict}><strong>{data.peer_comparison?"Outside the Nifty 500 portfolio":bookName(data.composite.selection)}</strong><span>
-          {data.composite.rank==null?"Unranked":"Rank "+data.composite.rank+" of "+data.composite.peers} · {title(data.composite.mode)} · {data.sector}</span><p>{data.composite.reading}</p></div></div>
+      : data.composite && <>
         {data.peer_comparison && <p className={s.note}>Comparison ranks place {ticker} alongside the {data.universe} recorded Nifty constituents. Only constituents are eligible for the candidate books.</p>}
         <div className={s.agents}>{data.agents?.map(a=><AgentCard key={a.agent} result={a} comparison={data.peer_comparison}/>)}</div></>}
   </section>;

@@ -38,7 +38,8 @@ def coverage(day):
             LEFT JOIN LATERAL (SELECT close,adj_close,volume FROM prices_daily p
                 WHERE p.ticker=s.ticker AND p.date=:day AND known_date<=:today
                 AND source IN ('angel_one','eodhd','nse_bhavcopy')
-                ORDER BY (source='angel_one') DESC,(source='eodhd') DESC,known_date DESC LIMIT 1) p ON true
+                ORDER BY (source='nse_bhavcopy' AND adj_close>0) DESC NULLS LAST,
+                         (source='angel_one') DESC,(adj_close IS NULL),(source='eodhd') DESC,known_date DESC LIMIT 1) p ON true
             WHERE s.active AND EXISTS (SELECT 1 FROM index_membership m
                 WHERE m.ticker=s.ticker AND index_code IN ('NIFTY500','NSE_FO')
                 AND joined_on<=:today AND known_on<=:today AND (left_on IS NULL OR left_on>:today))
@@ -76,11 +77,37 @@ def run_stage(name, day, *, progress=None):
             conn.execute(text("SELECT 1"))
         return {"status": "ok", "database": True, "broker": True}
     if name == "validate":
+        from stock_agents.storage.publication import scope
+        if scope.get():
+            # The after-close backfill validates exchange bars in public. Candidates
+            # start from the previous release, so carry those bars forward before
+            # validating or calculating scores.
+            with warehouse_writer() as conn:
+                conn.execute(text("""
+                    INSERT INTO prices_daily
+                        (ticker,date,source,known_date,open,high,low,close,volume,adj_close,exchange_trade_at)
+                    SELECT p.ticker,p.date,p.source,p.known_date,p.open,p.high,p.low,p.close,
+                           p.volume,p.adj_close,p.exchange_trade_at
+                    FROM public.prices_daily p
+                    JOIN symbology s ON s.ticker=p.ticker
+                    WHERE p.date<=:day AND p.known_date<=:day AND p.source='nse_bhavcopy'
+                      AND p.adj_close>0 AND p.adj_close<'Infinity'
+                      AND p.low>0 AND p.low<=LEAST(p.open,p.close)
+                      AND p.high>=GREATEST(p.open,p.close) AND p.high<'Infinity' AND p.volume>0
+                    ON CONFLICT (ticker,date,source) DO UPDATE SET
+                        known_date=excluded.known_date,open=excluded.open,high=excluded.high,
+                        low=excluded.low,close=excluded.close,volume=excluded.volume,
+                        adj_close=excluded.adj_close,exchange_trade_at=excluded.exchange_trade_at
+                    WHERE prices_daily.known_date<=excluded.known_date
+                      OR prices_daily.adj_close IS NULL
+                """), {"day": day})
         result = coverage(day)
-        if not result["members"] or result["missing_prices"] or result["invalid_prices"]:
-            raise RuntimeError("Required EOD prices are missing or invalid")
+        if not result["members"] or any(result[k] for k in ("missing_prices", "invalid_prices", "missing_adjusted", "missing_sectors")):
+            raise RuntimeError("Required prices, adjustments or sectors are missing or invalid")
         return result
     if name == "publish":
+        if settings.env('ATOMIC_MARKET_PUBLICATION','false').lower()=='true':
+            return {"status":"ok","staged_only":True,"reason":"Visible after a successful full daily publication"}
         from stock_agents.jobs.queue import _redis, redis_url
         _redis(redis_url()).incr("quantora:market-generation")
         return {"status": "ok", "cache_refresh_requested": True}
@@ -123,7 +150,7 @@ def run_stage(name, day, *, progress=None):
         if name == "news":
             from stock_agents.ingest.company_news import ingest
             today = datetime.now(TZ).date()
-            sources = ingest(today-timedelta(days=1), today, "all")
+            sources = ingest(today-timedelta(days=1), today, "all", wait_for_sources=True)
             incomplete = [r for r in sources if r["status"] not in ("success", "limited")]
             return {"status": "partial" if incomplete else "ok", "sources": sources,
                     "coverage": "limited publisher feeds", "failures_count": len(incomplete)}

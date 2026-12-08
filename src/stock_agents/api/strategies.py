@@ -10,7 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from stock_agents.api.auth import CurrentUser
-from stock_agents.api.screener import cached_history, load_history
+from stock_agents.api.screener import cached_history, chart_history, load_history
 from stock_agents.common.strategy_mail import selected_signals_message
 from stock_agents.common.config import load_settings
 from stock_agents.common.mail import MailDeliveryError, deliver_message
@@ -64,6 +64,20 @@ def owned(conn, strategy_id, user, *, lock=False):
     return row
 
 
+def shared_strategy(conn, strategy_id):
+    row = conn.execute("SELECT revision,user_id FROM strategies WHERE id=?", [str(strategy_id)]).mappings().first()
+    if row is None:
+        raise HTTPException(404, "Strategy not found")
+    return row
+
+
+def strategy_listing(row, user):
+    if str(row["user_id"]) == str(user.id):
+        return {**row, "can_edit": True}
+    fields = ("id", "name", "config", "enabled", "revision", "asof", "matches", "saved_at")
+    return {**{key: row[key] for key in fields}, "can_edit": False}
+
+
 def validate_destination(conn, body, user):
     if (
         body.portfolio_id
@@ -104,15 +118,14 @@ def list_strategies(user: CurrentUser):
             FROM strategies s LEFT JOIN LATERAL (
                 SELECT * FROM strategy_batches WHERE strategy_id=s.id AND revision=s.revision
                 ORDER BY asof DESC LIMIT 1) b ON true
-            WHERE s.user_id=? ORDER BY s.created_at,s.id""",
-                [user.id],
+            WHERE s.name IN ('Crossover Buy Signal', 'Crossover Sell Signal') ORDER BY s.name,s.id""",
             )
             .mappings()
             .all()
         )
     settings = load_settings()
     return {
-        "strategies": [dict(r) for r in rows],
+        "strategies": [strategy_listing(r, user) for r in rows],
         "email_recipient": user.email,
         "email_ready": bool(settings.env("EMAIL") and settings.env("EMAIL_PASSWORD")),
     }
@@ -136,9 +149,13 @@ def save_daily_alert_recipients(strategy_id: UUID, body: DailyAlertRecipients, u
 @router.post("/preview")
 def preview(body: StrategyConfig, _user: CurrentUser, asof: date | None = None):
     last_completed = closed_through()
-    if asof is None:
-        history = through(cached_history(), last_completed)
+    history, capture = chart_history(cached_history()) if asof is None or asof >= last_completed else (None, None)
+    if capture and (asof is None or asof == capture["trade_date"]):
+        pass  # Use the chart candle for the requested session.
+    elif asof is None:
+        history = through(history, last_completed)
     else:
+        capture = None
         if asof > last_completed:
             raise HTTPException(422, "Choose a completed trading session.")
         history = load_history(asof=asof)
@@ -150,6 +167,8 @@ def preview(body: StrategyConfig, _user: CurrentUser, asof: date | None = None):
     with connect(read_only=True) as conn:
         try:
             result = scan(conn, history, body)
+            if capture:
+                result["provisional"] = True
         except ValueError as exc:
             raise HTTPException(503, str(exc)) from exc
         return company_names(conn, result)
@@ -157,44 +176,17 @@ def preview(body: StrategyConfig, _user: CurrentUser, asof: date | None = None):
 
 @router.post("")
 def create_strategy(body: StrategyInput, user: CurrentUser):
-    with connect() as conn:
-        # Serialize the account limit across concurrent creates.
-        conn.execute("SELECT id FROM users WHERE id=? FOR UPDATE", [user.id])
-        if (
-            conn.execute("SELECT count(*) FROM strategies WHERE user_id=?", [user.id]).scalar()
-            >= 20
-        ):
-            raise HTTPException(422, "An account can save up to 20 strategies")
-        validate_destination(conn, body, user)
-        row = (
-            conn.execute(
-                """INSERT INTO strategies
-            (user_id,name,config,revision,enabled,email_enabled,run_hour,run_minute,portfolio_id,portfolio_signal,email_recipient)
-            VALUES (?,?,CAST(? AS jsonb),?,?,?,?,?,?,?,?) RETURNING *""",
-                [
-                    user.id,
-                    body.name,
-                    body.config.model_dump_json(),
-                    body.config.fingerprint(),
-                    body.enabled,
-                    body.email_enabled,
-                    body.run_hour,
-                    body.run_minute,
-                    str(body.portfolio_id) if body.portfolio_id else None,
-                    body.portfolio_signal,
-                    str(body.email_recipient).lower() if body.email_recipient else None,
-                ],
-            )
-            .mappings()
-            .one()
-        )
-        return dict(row)
+    raise HTTPException(409, "Choose the existing Nifty 500 Buy or Sell strategy.")
 
 
 @router.put("/{strategy_id}")
 def update_strategy(strategy_id: UUID, body: StrategyInput, user: CurrentUser):
     with connect() as conn:
-        owned(conn, strategy_id, user, lock=True)
+        current = owned(conn, strategy_id, user, lock=True)
+        direction = {"Crossover Buy Signal": "buy", "Crossover Sell Signal": "sell"}.get(current["name"])
+        if (body.name != current["name"] or body.config.direction != direction
+                or body.config.screen.index_code != "NIFTY500" or body.config.top_combined is not None):
+            raise HTTPException(422, "Use the saved Buy or Sell direction and the full Nifty 500 universe.")
         validate_destination(conn, body, user)
         row = (
             conn.execute(
@@ -249,6 +241,16 @@ def portfolio_candidates(portfolio_id: UUID, user: CurrentUser):
 
 @router.post("/{strategy_id}/run")
 def run_strategy(strategy_id: UUID, user: CurrentUser, asof: date | None = None, revision: str | None = None):
+    from stock_agents.api.provisional import visible_snapshot
+    capture_now = visible_snapshot()
+    if capture_now and asof in (None, capture_now["trade_date"]):
+        with connect(read_only=True) as conn:
+            strategy = owned(conn, strategy_id, user)
+            if revision is not None and revision != strategy["revision"]:
+                raise HTTPException(409, "Strategy settings changed. Run the range again.")
+        latest = preview(StrategyConfig.model_validate(strategy["config"]), user, asof)
+        if latest.get("provisional"):
+            return {"asof": latest["asof"], "revision": None, "result": latest}
     if asof is not None:
         with connect(read_only=True) as conn:
             strategy = owned(conn, strategy_id, user)
@@ -259,7 +261,10 @@ def run_strategy(strategy_id: UUID, user: CurrentUser, asof: date | None = None,
                 "SELECT * FROM strategy_batches WHERE strategy_id=? AND revision=? AND asof=?", params
             ).mappings().first()
             if batch:
-                return {**dict(batch), "result": company_names(conn, batch["result"])}
+                values = dict(batch) if str(strategy["user_id"]) == str(user.id) else {
+                key: batch[key] for key in ("revision", "asof", "saved_at")
+            }
+            return {**values, "result": company_names(conn, batch["result"])}
         config = StrategyConfig.model_validate(strategy["config"])
         result = preview(config, user, asof=asof)
         with connect() as conn:
@@ -292,7 +297,7 @@ def strategy_history(
     strategy_id: UUID, user: CurrentUser, asof: date | None = None, revision: str | None = None
 ):
     with connect(read_only=True) as conn:
-        strategy = owned(conn, strategy_id, user)
+        strategy = shared_strategy(conn, strategy_id)
         if asof:
             batch = (
                 conn.execute(
@@ -305,7 +310,10 @@ def strategy_history(
             )
             if not batch:
                 raise HTTPException(404, "Saved scan not found")
-            return {**dict(batch), "result": company_names(conn, batch["result"])}
+            values = dict(batch) if str(strategy["user_id"]) == str(user.id) else {
+                key: batch[key] for key in ("revision", "asof", "saved_at")
+            }
+            return {**values, "result": company_names(conn, batch["result"])}
         rows = (
             conn.execute(
                 """SELECT revision,asof,saved_at,emailed_at,email_error,
@@ -316,6 +324,8 @@ def strategy_history(
             .mappings()
             .all()
         )
+        if str(strategy["user_id"]) != str(user.id):
+            return [{key: r[key] for key in ("revision", "asof", "saved_at", "matches")} for r in rows]
         return [dict(r) for r in rows]
 
 
@@ -340,7 +350,7 @@ def range_sessions(strategy_id: UUID, user: CurrentUser, from_date: date, to_dat
 def crossover_history(strategy_id: UUID, user: CurrentUser, before: date | None = None,
                       from_date: date | None = None, to_date: date | None = None):
     with connect(read_only=True) as conn:
-        strategy = owned(conn, strategy_id, user)
+        strategy = shared_strategy(conn, strategy_id)
         # Page by matching session so a busy session is never split across pages.
         batches = conn.execute(
             """SELECT asof,result->'rows' FROM strategy_batches

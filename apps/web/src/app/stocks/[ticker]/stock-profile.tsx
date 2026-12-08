@@ -1,4 +1,6 @@
 "use client";
+import { FundamentalMetrics } from "@/components/fundamental-metrics";
+import { CompanyDescription } from "@/components/company-description";
 
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -13,15 +15,14 @@ type Profile = components["schemas"]["Profile"];
 type Metric = Profile["fundamentals"][number];
 
 const names: Record<string, string> = {
-  angel_one: "Angel One", eodhd: "EODHD", nse_indices: "NSE Indices", nse: "NSE", nse_bhavcopy: "NSE Bhavcopy",
+  corporate_actions: "Corporate actions", angel_one: "Angel One", eodhd: "EODHD", nse_indices: "NSE Indices", nse: "NSE", nse_bhavcopy: "NSE Bhavcopy",
   nse_fo: "NSE F&O", seed_csv: "Local security directory",
 };
-const headlineKeys = new Set(["market_cap","eps_ttm","pe_ttm","dividend_yield"]);
 const decimal = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
-const count = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 0});
+
 const money = (n: number | null) => n == null ? "—" : rupees.format(n);
 const from = (source: string, date: string) => `${names[source] ?? source} · ${dateLabel(date)}`;
-function metricValue(m: Metric) {
+export function metricValue(m: Metric) {
   if (m.unit === "INR") return `₹${decimal.format(m.value / 10_000_000)} cr`;
   if (m.unit === "INR/share") return rupees.format(m.value);
   if (m.unit === "fraction") return `${decimal.format(100 * m.value)}%`;
@@ -31,27 +32,28 @@ function metricValue(m: Metric) {
 function Detail({label, children, note}: {label: string; children: ReactNode; note?: string}) {
   return <div className={styles.item}><dt>{label}</dt><dd>{children}{note && <small>{note}</small>}</dd></div>;
 }
-function Metrics({rows, empty}: {rows: Metric[]; empty: string}) {
-  if (!rows.length) return <p className={styles.empty}>{empty}</p>;
-  return <dl className={styles.grid}>{rows.map(m => <Detail key={m.key} label={m.label}
-    note={from(m.source, m.asof)}>{metricValue(m)}</Detail>)}</dl>;
+function metricGroup(key:string) {
+  if (key.includes("growth")) return "Growth";
+  if (key.includes("margin") || ["eps_ttm","roe_ttm","roa_ttm"].includes(key)) return "Profitability";
+  if (key.includes("dividend")) return "Income";
+  return "Valuation";
 }
-function ProfileData({data: p}: {data: Profile}) {
-  const q = p.quote;
-  return <section className={`surface ${styles.card}`} aria-label="Company and trading profile">
-    <div className={styles.head}>
-      <div>
-        <h2>{p.company_name ?? p.ticker}</h2>
-        <p className={styles.identifiers}>{[p.venue, p.ticker, p.series && `Series ${p.series}`, p.isin && `ISIN ${p.isin}`].filter(Boolean).join(" · ")}</p>
-        {p.identity_source && p.identity_date && <small>Identity from {from(p.identity_source,p.identity_date)}</small>}
-      </div>
-      {q && <div className={styles.close}><span>{q.source === "angel_one" ? "Intraday last price" : "Last traded close"}</span><strong>{money(q.close)}</strong>
-        {q.change != null && q.change_pct != null && <p className={q.change < 0 ? "negative" : q.change > 0 ? "positive" : ""}>
-          {q.change > 0 ? "+" : ""}{money(q.change)} ({q.change_pct > 0 ? "+" : ""}{decimal.format(q.change_pct)}%)
-        </p>}
-        <small>{from(q.source,q.date)}</small>
-      </div>}
-    </div>
+export function fundamentalSources(profile:Profile) {
+  const observations=new Map<string,string[]>();
+  for (const m of [...profile.fundamentals,...profile.analyst]) {
+    const dates=observations.get(m.source)??[];
+    dates.push(m.asof);
+    observations.set(m.source,dates);
+  }
+  return Array.from(observations,([source,dates])=>{
+    dates.sort();
+    const first=dates[0], last=dates[dates.length-1];
+    return (names[source]??source)+" · "+dateLabel(first)+(first===last?"":" – "+dateLabel(last));
+  }).join(" | ");
+}
+function ProfileData({data: p, company}: {data: Profile; company: boolean}) {
+  if (company) return <section id="about" className="reportBlock"><h2>About the company</h2><div className="card companyCard">
+    <CompanyDescription ticker={p.ticker} market="india" compact/>
     <div className={styles.block}>
       <dl className={styles.grid}>
         <Detail label="Industry" note={p.classification_source && p.classification_date ? from(p.classification_source,p.classification_date) : undefined}>{p.industry ?? "Unavailable"}</Detail>
@@ -64,42 +66,29 @@ function ProfileData({data: p}: {data: Profile}) {
           <li key={m.code} title={`Observed ${dateLabel(m.observed_on)}`}>{m.name}</li>)}</ul>
       </div>}
     </div>
-    <div className={styles.block}>
-      <h3>Trading session</h3>
-      {q ? <dl className={styles.grid}>
-        <Detail label="Open">{money(q.open)}</Detail><Detail label="High">{money(q.high)}</Detail>
-        <Detail label="Low">{money(q.low)}</Detail><Detail label="Volume">{count.format(q.volume)} {p.series === "RR" || p.series === "IV" ? "units" : "shares"}</Detail>
-        <Detail label="Previous session price" note={q.previous_date ? dateLabel(q.previous_date) : undefined}>{money(q.previous_close)}</Detail>
-      </dl> : <p className={styles.empty}>No closing price is available for this security.</p>}
-    </div>
-    <div className={styles.block}>
-      <h3>Fundamentals</h3>
-      <Metrics rows={p.fundamentals.filter(m => headlineKeys.has(m.key))}
-        empty="No headline fundamentals are available."/>
-      {p.fundamentals.some(m => !headlineKeys.has(m.key)) &&
-        <details className={styles.more}><summary>Valuation, growth and profitability</summary>
-          <Metrics rows={p.fundamentals.filter(m => !headlineKeys.has(m.key))}
-            empty="No additional fundamentals are available."/></details>}
-    </div>
-    <details className={styles.fold}><summary>Analyst estimates</summary>
-      <Metrics rows={p.analyst} empty="No shareable analyst estimates are available."/></details>
-    <details className={styles.fold}><summary>Reported earnings</summary>
+  </div></section>;
+  return <section className="reportBlock" id="fundamentals"><h2>Fundamentals and estimates</h2>
+    <div className="estimateGrid">{p.analyst.map(m=><article className="card" key={m.key}>
+      <small>{m.label}</small><strong>{metricValue(m)}</strong></article>)}</div>
+    {!p.analyst.length && <p>No shareable analyst estimates are available.</p>}
+    <div className="reportPair"><div className="card reports"><h3>Reported earnings</h3>
       {!p.earnings.length ? <p className={styles.empty}>No earnings reports are available.</p> :
         <div className="table-scroll"><table><caption className={styles.caption}>The earnings feed omits the EPS reporting currency.</caption><thead><tr><th>Period end</th><th>Reported EPS</th><th>Consensus EPS</th><th>Surprise</th><th>Reported</th></tr></thead>
           <tbody>{p.earnings.map(e => <tr key={e.fiscal_period}><td>{e.fiscal_period}</td><td>{e.reported == null ? "—" : decimal.format(e.reported)}</td><td>{e.estimate == null ? "—" : decimal.format(e.estimate)}</td>
-            <td>{e.surprise_pct == null ? "—" : decimal.format(e.surprise_pct) + "%"}</td><td>{from(e.source,e.report_date)}</td></tr>)}</tbody></table></div>}
-    </details>
-    <details className={styles.fold}><summary>Corporate actions</summary>
+            <td>{e.surprise_pct == null ? "—" : decimal.format(e.surprise_pct) + "%"}</td><td>{dateLabel(e.report_date)}</td></tr>)}</tbody></table></div>}
+    </div>
+    <div className="card reports"><h3>Dividend history</h3><div className="divBars">{p.actions.filter(a=>a.kind.toLowerCase().includes("dividend") && a.value!=null).slice(0,5).reverse().map((a,i,items)=><div key={a.ex_date+i}><b>{money(a.value)}</b><i style={{height:Math.max(2,85*(a.value??0)/Math.max(1,...items.map(d=>d.value??0)))}}/><small>{a.ex_date.slice(0,4)}</small></div>)}</div><details><summary>All corporate actions</summary>
       {!p.actions.length ? <p className={styles.empty}>No corporate actions are available.</p> :
-        <div className="table-scroll"><table><thead><tr><th>Ex-date</th><th>Action</th><th>Amount or ratio</th><th>Source</th></tr></thead>
+        <div className="table-scroll"><table><thead><tr><th>Ex-date</th><th>Action</th><th>Amount or ratio</th></tr></thead>
           <tbody>{p.actions.map(a => <tr key={a.ex_date+a.kind}><td>{dateLabel(a.ex_date)}</td><td className={styles.capitalize}>{a.kind}</td>
             <td>{a.value == null ? "—" : a.unit.startsWith("INR/") ? money(a.value) + "/" + a.unit.slice(4) : `${decimal.format(a.value)} ${a.unit}`}</td>
-            <td>{names[a.source] ?? a.source}</td></tr>)}</tbody></table></div>}
-    </details>
+            </tr>)}</tbody></table></div>}
+    </details></div></div>
+    {p.fundamentals.length>0 && <FundamentalMetrics metrics={p.fundamentals.map(m=>({label:m.label,value:metricValue(m),group:metricGroup(m.key)}))}/>}
   </section>;
 }
 
-export function StockProfile({ticker}: {ticker: string}) {
+export function StockProfile({ticker,company=false}: {ticker: string;company?:boolean}) {
   const session = useSession();
   const encoded = encodeURIComponent(ticker);
   const query = useQuery({queryKey: ["stock-profile",ticker,session.data?.id], enabled: !!session.data,
@@ -111,5 +100,5 @@ export function StockProfile({ticker}: {ticker: string}) {
   if (query.isError) return query.error instanceof ApiError && query.error.status === 404
     ? <State>No company profile is available for {ticker}.</State> : <State error>{query.error.message}</State>;
   if (!query.data) return <State>Loading company profile…</State>;
-  return <ProfileData data={query.data}/>;
+  return <ProfileData data={query.data} company={company}/>;
 }
