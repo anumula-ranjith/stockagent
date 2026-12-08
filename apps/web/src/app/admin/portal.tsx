@@ -28,7 +28,7 @@ type Schedule = {id:string;label:string;hour:number;minute:number;enabled:boolea
 
 type Quality = {trade_date:string;members:number;priced:number;adjusted:number;missing_prices:string[];missing_adjusted:string[];missing_sectors:string[];invalid_prices:string[];status:string};
 
-type User = {id:string;email:string;is_admin:boolean;email_verified:boolean};
+type User = {suspended:boolean;id:string;email:string;is_admin:boolean;email_verified:boolean};
 
 type Audit = {id:number;user_id:string;action:string;occurred_at:string};
 
@@ -54,7 +54,13 @@ const dailyLabels: Record<string, string> = {
 
 type FactorCoverage = {session:string|null;members:number;factors:{tab:string;factor:string;available:number;pending:string[]}[]};
 
-const tabs = ["Daily update","Overview","Pipelines","Schedules","Data quality","Users","Audit"] as const;
+type Delivery = {
+  trade_date: string; recipient: string; status: "pending" | "sending" | "sent" | "failed" | "unknown";
+  paused: boolean; archived: boolean; attempted_at: string | null; sent_at: string | null; detail: string | null;
+};
+const deliveryLabel = {pending:"Awaiting send", sending:"Sending", sent:"Sent", failed:"Failed", unknown:"Unconfirmed"};
+
+const tabs = ["Daily update","Crossover email","Overview","Pipelines","Schedules","Data quality","Users","Audit"] as const;
 
 
 
@@ -81,6 +87,16 @@ export function AdminPortal() {
   const key=["admin",session.data?.id];
 
   const overview=useQuery({queryKey:[...key,"overview"],enabled:allowed,queryFn:()=>api<Overview>("/admin/overview"),refetchInterval:15000});
+
+  const preferences = useQuery({
+    queryKey: [...key, "crossover-preferences"], enabled: allowed && tab === "Crossover email",
+    queryFn: () => api<{recipient:string;paused:boolean}[]>("/admin/crossover-email/preferences"),
+    refetchInterval: 30000,
+  });
+  const deliveries = useQuery({
+    queryKey: [...key, "crossover-email"], enabled: allowed && tab === "Crossover email",
+    queryFn: () => api<Delivery[]>("/admin/crossover-email"), refetchInterval: 30000,
+  });
 
   const angel=useQuery({queryKey:[...key,"angel"],enabled:allowed,queryFn:()=>api<{connected:boolean;stream_ready:boolean;configured:boolean;expires_at:string|null;account_mask:string|null}>("/admin/angel-one"),refetchInterval:30000});
 
@@ -109,7 +125,7 @@ export function AdminPortal() {
 
     const intent=path+JSON.stringify(body||{});
 
-    if(path==="/admin/runs"||path.endsWith("/retry")) {
+    if(path==="/admin/runs"||(path.startsWith("/admin/runs/") && path.endsWith("/retry"))) {
 
       if(!requestKeys.current.has(intent)) requestKeys.current.set(intent,crypto.randomUUID());
 
@@ -129,7 +145,7 @@ export function AdminPortal() {
 
     void client.invalidateQueries({queryKey:key});void client.invalidateQueries({queryKey:["session"]});
 
-  },onError:()=>setMessage("")});
+  },onError:()=>{setMessage("");void client.invalidateQueries({queryKey:key});}});
 
   function start(kind=pipeline) {write.mutate({path:"/admin/runs",body:{pipeline:kind,trade_date:day||overview.data?.latest_session}});}
 
@@ -170,6 +186,38 @@ export function AdminPortal() {
 
       </form>{connectAngel.isError&&<p role="alert">{connectAngel.error.message}</p>}{connectAngel.isSuccess&&<p role="status">Angel One connected. You can now run or retry a pipeline.</p>}{angel.isError&&<p role="alert">{angel.error.message}</p>}
 
+    </section>}
+
+    {tab==="Crossover email" && <section className="surface">
+      <h2>Daily crossover email</h2>
+      <p>Combined Nifty 500 buy and sell report. Sent means the mail server accepted the message. Times are in IST.</p>
+      <h3>Recipients</h3>
+      {preferences.isError && <State error>Unable to load recipient settings.</State>}
+      {preferences.data?.map(person=><p key={person.recipient}>
+        <strong>{person.recipient}</strong> · {person.paused ? "Paused" : "Active"}{" "}
+        <Button variant="secondary" disabled={write.isPending} onClick={()=>{
+          const action = person.paused ? "Resume" : "Pause";
+          if (window.confirm(action + " daily reports for " + person.recipient + "?"))
+            write.mutate({path:"/admin/crossover-email/preference",body:{recipient:person.recipient,paused:!person.paused}});
+        }}>{person.paused ? "Resume emails" : "Pause emails"}</Button>
+      </p>)}
+      <h3>Delivery history</h3>
+      {deliveries.isError && <State error>Could not load delivery history. Use Refresh status to try again.</State>}
+      {deliveries.isLoading && <State>Loading delivery history…</State>}
+      {deliveries.data?.length === 0 && <p>No report sessions recorded yet.</p>}
+      {!!deliveries.data?.length && <div className="table-scroll"><table>
+        <thead><tr>{["Trading session","Recipient","Status","Last attempt (IST)","Sent (IST)","Details","Action"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{deliveries.data.map(row=><tr key={row.trade_date + row.recipient}>
+          <td>{row.trade_date}</td><td>{row.recipient}</td><td><strong>{row.paused && row.status === "pending" ? "Paused" : deliveryLabel[row.status]}</strong></td>
+          <td>{format(row.attempted_at)}</td><td>{format(row.sent_at)}</td>
+          <td>{row.detail ?? (row.status === "unknown" ? "Verify delivery with the mail provider." : "—")}</td>
+          <td>{row.status === "failed" && (row.archived ?
+            <Button variant="secondary" disabled={write.isPending || row.paused} onClick={()=>{
+              if (window.confirm("Retry the " + row.trade_date + " report for " + row.recipient + "?"))
+                write.mutate({path:"/admin/crossover-email/retry",body:{recipient:row.recipient,trade_date:row.trade_date}});
+            }}>Retry email</Button> : "Original report unavailable")}</td>
+        </tr>)}</tbody>
+      </table></div>}
     </section>}
 
     {tab==="Daily update"&&<>
@@ -299,7 +347,16 @@ export function AdminPortal() {
 
     </>}</section>}
 
-    {tab==="Users"&&<section className="surface"><h2>Account access</h2><p>Role changes are audited. The final administrator cannot be demoted.</p>{users.isError?<State error>{users.error.message}</State>:!users.data?<State>Loading accounts…</State>:<><div className="table-scroll"><table><thead><tr><th>Email</th><th>Verified</th><th>Role</th><th>Action</th></tr></thead><tbody>{users.data.items.map(u=><tr key={u.id}><td>{u.email}</td><td>{u.email_verified?"Yes":"No"}</td><td>{u.is_admin?"Administrator":"Member"}</td><td><Button variant="secondary" disabled={write.isPending} onClick={()=>{if(window.confirm(`Change ${u.email} to ${u.is_admin?"member":"administrator"}?`))write.mutate({path:`/admin/users/${u.id}/role`,method:"PATCH",body:{is_admin:!u.is_admin}});}}>{u.is_admin?"Make member":"Make administrator"}</Button></td></tr>)}</tbody></table></div><Paging offset={peopleOffset} size={50} total={users.data.total} change={setPeopleOffset}/></>}</section>}
+    {tab==="Users"&&<section className="surface"><h2>Account access</h2><p>Account actions are audited. The final administrator cannot be demoted.</p>{users.isError?<State error>{users.error.message}</State>:!users.data?<State>Loading accounts…</State>:<><div className="table-scroll"><table><thead><tr><th>Email</th><th>Verified</th><th>Role</th><th>Access</th><th>Action</th></tr></thead><tbody>{users.data.items.map(u=><tr key={u.id}><td>{u.email}</td><td>{u.email_verified?"Yes":"No"}</td><td>{u.is_admin?"Administrator":"Member"}</td><td>{u.suspended?"Suspended":"Active"}</td><td><Button variant="secondary" disabled={write.isPending} onClick={()=>{if(window.confirm(`Change ${u.email} to ${u.is_admin?"member":"administrator"}?`))write.mutate({path:`/admin/users/${u.id}/role`,method:"PATCH",body:{is_admin:!u.is_admin}});}}>{u.is_admin?"Make member":"Make administrator"}</Button>{" "}
+      <Button variant="secondary" disabled={write.isPending || u.id===session.data?.id} onClick={()=>{
+        const action = u.suspended ? "reactivate" : "suspend";
+        if(window.confirm("Confirm " + action + " for " + u.email + "?"))
+          write.mutate({path:`/admin/users/${u.id}/access`,body:{action}});
+      }}>{u.suspended?"Reactivate":"Suspend"}</Button>{" "}
+      <Button variant="secondary" disabled={write.isPending || u.suspended} onClick={()=>{
+        if(window.confirm("Sign " + u.email + " out of all app sessions?"))
+          write.mutate({path:`/admin/users/${u.id}/access`,body:{action:"signout"}});
+      }}>Sign out all sessions</Button></td></tr>)}</tbody></table></div><Paging offset={peopleOffset} size={50} total={users.data.total} change={setPeopleOffset}/></>}</section>}
 
     {tab==="Audit"&&<section className="surface"><h2>Administrative audit</h2>{audit.isError?<State error>{audit.error.message}</State>:!audit.data?<State>Loading audit…</State>:<><div className="table-scroll"><table><thead><tr><th>Time · IST</th><th>Action</th><th>Actor ID</th></tr></thead><tbody>{audit.data.items.map(a=><tr key={a.id}><td>{format(a.occurred_at)}</td><td>{a.action}</td><td>{a.user_id||"System"}</td></tr>)}</tbody></table></div><Paging offset={auditOffset} size={50} total={audit.data.total} change={setAuditOffset}/></>}</section>}
 

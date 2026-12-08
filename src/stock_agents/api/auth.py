@@ -127,7 +127,7 @@ async def _authenticate(
     except (jwt.PyJWTError, ValueError) as exc:
         raise unauthorized() from exc
 
-    user = await session.scalar(query)
+    user = await session.scalar(query.where(User.suspended.is_(False)))
     if user is None:
         raise unauthorized()
     return _user_out(user)
@@ -204,6 +204,8 @@ async def login(request: Request, response: Response, body: LoginRequest, sessio
         raise unauthorized() from None
     if not user or not user.hashed_pwd or not valid:
         raise unauthorized()
+    if user.suspended:
+        raise HTTPException(403, "Account suspended. Contact an administrator.")
     if not user.email_verified:
         raise HTTPException(403, "Verify your email before signing in. You can request a new verification link.")
     if replacement:

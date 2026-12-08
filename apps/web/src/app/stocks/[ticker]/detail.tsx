@@ -20,6 +20,7 @@ import type { Settings } from "@/app/dashboard/ranker-model";
 import { StockIndicators } from "./stock-indicators";
 import { Derivatives } from "./angel-panels";
 import { StockProfile, metricValue, fundamentalSources } from "./stock-profile";
+import { CompanyDescription } from "@/components/company-description";
 import { AgentAnalysis } from "./agent-analysis";
 import styles from "./stock-indicators.module.css";
 import { dateLabel, rupees } from "@/lib/utils";
@@ -104,6 +105,7 @@ export function StockDetail({ ticker, periods: inputs, rules, settings, asof, sc
         <Link href={href(row.ticker)} target="_blank" rel="opener" referrerPolicy="same-origin">{row.company_name?.trim() || row.ticker}</Link></li>)}</ul>}
     </form></div><div className="hero-row"><div className="co"><span className="co-logo">{name.split(/\s+/).slice(0,2).map(w=>w[0]).join("")}</span><div><h1>{name}</h1><div className="chips"><span className="chip primaryChip">NSE: {ticker}</span>
     {[profile?.isin && "ISIN "+profile.isin,profile?.industry,profile?.cap_segment && profile.cap_segment+" cap",...(profile?.memberships??[]).map(m=>m.name)].filter(Boolean).map((v,i)=><span className="chip" key={i}>{v}</span>)}</div></div></div>
+    {session.data && <div className="heroCompanyDescription" id="about"><CompanyDescription key={ticker} ticker={ticker} market="india" compact/></div>}
     <div className="price"><div className="price-v">{money(price)}</div>{change!=null && q?.previous_close && <b className={change<0?"fall":"rise"}>{change>0?"+":""}{money(change)} ({(change*100/q.previous_close).toFixed(2)}%)</b>}
     <div className="price-s">{live ? `Angel One · ${live.source==="tick"?"streaming":"snapshot"} · ${live.time??""} IST` : q ? q.source+" · "+dateLabel(q.date) : latest && dateLabel(latest.date)}</div>{sources && <div className="financialSource">Financial data · {sources}</div>}</div></div>
     <div className="hero-stats">{[["Open",money(q?.open??latest?.open)],["Day high",money(q?.high??latest?.high)],["Day low",money(q?.low??latest?.low)],["Prev. close",money(q?.previous_close)],["Volume",(q?.volume??latest?.volume)?.toLocaleString("en-IN")??"—"]].map(([label,value])=><div className="hs" key={label}><div className="l">{label}</div><div className="v">{value}</div></div>)}<StockActions ticker={ticker} expanded/></div></header>
@@ -144,7 +146,6 @@ export function StockDetail({ ticker, periods: inputs, rules, settings, asof, sc
         : history.isError ? <State error>{history.error.message}</State>
         : history.data ? <div className="chart-pad"><HistoryChart points={history.data}/></div> : <State>Loading scores…</State>}
     </div>
-    {session.data && <StockProfile ticker={ticker} company/>}
     <LatestStockNews symbol={ticker}/>
     {session.data && <Derivatives ticker={ticker}/>}
     </> : <State>Loading stock details…</State>}

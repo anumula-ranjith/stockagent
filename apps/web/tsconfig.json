@@ -53,7 +53,9 @@
     ".next-current-scans/types/**/*.ts",
     ".next-daily-alert-recipients/types/**/*.ts",
     ".next-daily-picks/types/**/*.ts",
+    ".next-dashboard-prices/types/**/*.ts",
     ".next-datadaily-nav/types/**/*.ts",
+    ".next-email-status/types/**/*.ts",
     ".next-eodhd-recovery/types/**/*.ts",
     ".next-financial-cards/types/**/*.ts",
     ".next-focus-crossovers/types/**/*.ts",
@@ -109,7 +111,7 @@
     ".next-workspace-tables/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    ".next-dashboard-prices/types/**/*.ts"
+    ".next-admin-actions/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -274,7 +274,7 @@ async def quality(user: AdminUser):
 
 @router.get("/users")
 async def users(user: AdminUser, session: Session, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
-    rows = (await session.execute(select(User.id, User.email, User.is_admin, User.email_verified, User.created_at)
+    rows = (await session.execute(select(User.id, User.email, User.is_admin, User.email_verified, User.suspended, User.created_at)
                                   .order_by(User.created_at, User.id).offset(offset).limit(limit))).mappings().all()
     return {"total": await session.scalar(select(func.count()).select_from(User)), "items": [dict(row) for row in rows]}
 
@@ -285,8 +285,8 @@ async def role(user_id: UUID, body: RoleInput, request: Request, user: AdminUser
     target = await session.get(User, str(user_id))
     if not target:
         raise HTTPException(404, "Account not found")
-    if target.is_admin and not body.is_admin:
-        admins = await session.scalar(select(func.count()).select_from(User).where(User.is_admin.is_(True)))
+    if target.is_admin and not target.suspended and not body.is_admin:
+        admins = await session.scalar(select(func.count()).select_from(User).where(User.is_admin.is_(True), User.suspended.is_(False)))
         if admins <= 1:
             raise HTTPException(409, "The final administrator cannot be demoted")
     target.is_admin = body.is_admin
@@ -300,3 +300,113 @@ async def audit_history(user: AdminUser, session: Session, offset: int = Query(0
     rows = (await session.execute(select(AuditLog.id, AuditLog.user_id, AuditLog.action, AuditLog.occurred_at)
                                   .order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc()).offset(offset).limit(limit))).mappings().all()
     return {"items": [dict(row) for row in rows], "total": await session.scalar(select(func.count()).select_from(AuditLog))}
+
+@router.get("/crossover-email")
+async def crossover_email(user: AdminUser, session: Session):
+    from stock_agents.jobs.crossover_email import RECIPIENTS
+
+    rows = await session.execute(text("""
+        WITH days AS (
+            SELECT trade_date FROM public.crossover_email_delivery
+            UNION SELECT trade_date FROM public.angel_price_publication
+            ORDER BY trade_date DESC LIMIT 30
+        )
+        SELECT days.trade_date, r.recipient, d.attempted_at, d.sent_at, d.detail, coalesce(p.paused,false) AS paused,
+            (report.trade_date IS NOT NULL) AS archived,
+            CASE WHEN d.status='sending' AND d.attempted_at < now()-interval '10 minutes'
+                 THEN 'unknown' ELSE coalesce(d.status, 'pending') END AS status
+        FROM days CROSS JOIN unnest(CAST(:recipients AS text[])) AS r(recipient)
+        LEFT JOIN public.crossover_email_delivery d USING (trade_date, recipient)
+        LEFT JOIN public.crossover_email_preference p ON p.recipient=r.recipient
+        LEFT JOIN public.crossover_email_report report ON report.trade_date=days.trade_date
+        ORDER BY days.trade_date DESC, r.recipient
+    """), {"recipients": list(RECIPIENTS)})
+    return [dict(row) for row in rows.mappings()]
+
+class AccessAction(BaseModel):
+    action: Literal["suspend", "reactivate", "signout"]
+
+
+@router.post("/users/{user_id}/access")
+async def account_access(user_id: UUID, body: AccessAction, request: Request, user: AdminUser, session: Session):
+    from stock_agents.api.auth import auth_provider
+
+    await session.execute(text("SELECT pg_advisory_xact_lock(490122882)"))
+    target = await session.get(User, str(user_id), with_for_update=True)
+    if not target:
+        raise HTTPException(404, "Account not found")
+    if body.action == "suspend" and str(user_id) == user.id:
+        raise HTTPException(409, "You cannot suspend your own administrator account.")
+    if body.action == "suspend" and target.is_admin and not target.suspended:
+        count = await session.scalar(select(func.count()).select_from(User).where(
+            User.is_admin.is_(True), User.suspended.is_(False)))
+        if count <= 1:
+            raise HTTPException(409, "The final active administrator cannot be suspended.")
+    if body.action == "signout" and auth_provider() == "clerk":
+        raise HTTPException(409, "Revoke sessions in the configured Clerk dashboard.")
+    if body.action == "signout" or (body.action == "suspend" and not target.suspended):
+        target.session_version += 1
+    if body.action != "signout":
+        target.suspended = body.action == "suspend"
+    audit(session, request, user.id, "user." + body.action, {"user_id": str(user_id)})
+    await session.commit()
+    return {"action": body.action}
+
+
+class RecipientPreference(BaseModel):
+    recipient: str
+    paused: bool
+
+
+class RetryReport(BaseModel):
+    recipient: str
+    trade_date: date
+
+
+def check_recipient(recipient):
+    from stock_agents.jobs.crossover_email import RECIPIENTS
+    if recipient not in RECIPIENTS:
+        raise HTTPException(422, "Unknown daily crossover report recipient.")
+
+
+@router.post("/crossover-email/preference")
+async def report_preference(body: RecipientPreference, request: Request, user: AdminUser, session: Session):
+    check_recipient(body.recipient)
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:recipient))"), {"recipient": body.recipient})
+    await session.execute(text("""
+        INSERT INTO public.crossover_email_preference VALUES (:recipient,:paused)
+        ON CONFLICT (recipient) DO UPDATE SET paused=excluded.paused
+    """), body.model_dump())
+    audit(session, request, user.id, "crossover.pause" if body.paused else "crossover.resume", body.model_dump())
+    await session.commit()
+    return {"paused": body.paused}
+
+
+@router.post("/crossover-email/retry")
+async def retry_report(body: RetryReport, request: Request, user: AdminUser, session: Session):
+    from stock_agents.jobs.crossover_email import dispatch
+    from stock_agents.jobs.queue import sync_engine
+
+    check_recipient(body.recipient)
+    audit(session, request, user.id, "crossover.retry", body.model_dump(mode="json"))
+    await session.commit()
+    status = await run_in_threadpool(dispatch, sync_engine(), body.trade_date, body.recipient, retry_only=True)
+    if status != "sent":
+        errors = {"paused": "Resume emails for this recipient before retrying.",
+                  "ineligible": "Only confirmed failed deliveries can be retried.",
+                  "unavailable": "The original report is unavailable for this date.",
+                  "failed": "The retry failed. Check the delivery details.",
+                  "unknown": "Delivery could not be confirmed. Check with the mail provider before retrying."}
+        raise HTTPException(409, errors.get(status, "A delivery is already in progress."))
+    return {"status": status}
+
+@router.get("/crossover-email/preferences")
+async def report_preferences(user: AdminUser, session: Session):
+    from stock_agents.jobs.crossover_email import RECIPIENTS
+    rows = await session.execute(text("""
+        SELECT r.recipient, coalesce(p.paused,false) AS paused
+        FROM unnest(CAST(:recipients AS text[])) AS r(recipient)
+        LEFT JOIN public.crossover_email_preference p USING (recipient)
+        ORDER BY r.recipient
+    """), {"recipients": list(RECIPIENTS)})
+    return [dict(r) for r in rows.mappings()]

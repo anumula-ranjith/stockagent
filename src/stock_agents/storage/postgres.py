@@ -180,6 +180,7 @@ class User(Base):
     hashed_pwd = Column(String)
     clerk_subject = Column(String, unique=True)
     email_verified = Column(Boolean, nullable=False, server_default=text("true"))
+    suspended = Column(Boolean, nullable=False, server_default=text('false'))
     session_version = Column(Integer, nullable=False, server_default=text("0"))
     is_admin = Column(Boolean, server_default=text("false"))
     created_at = Column(DateTime(timezone=True), server_default=text("NOW()"))

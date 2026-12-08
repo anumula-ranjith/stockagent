@@ -1,9 +1,7 @@
 "use client";
 import { FundamentalMetrics } from "@/components/fundamental-metrics";
-import { CompanyDescription } from "@/components/company-description";
 
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { SignInNotice, State } from "@/components/presentation";
 import { useSession } from "@/components/providers";
 import { api, ApiError } from "@/lib/api";
@@ -21,16 +19,12 @@ const names: Record<string, string> = {
 const decimal = new Intl.NumberFormat("en-IN", {maximumFractionDigits: 2});
 
 const money = (n: number | null) => n == null ? "—" : rupees.format(n);
-const from = (source: string, date: string) => `${names[source] ?? source} · ${dateLabel(date)}`;
 export function metricValue(m: Metric) {
   if (m.unit === "INR") return `₹${decimal.format(m.value / 10_000_000)} cr`;
   if (m.unit === "INR/share") return rupees.format(m.value);
   if (m.unit === "fraction") return `${decimal.format(100 * m.value)}%`;
   if (m.unit === "multiple") return `${decimal.format(m.value)}×`;
   return decimal.format(m.value);
-}
-function Detail({label, children, note}: {label: string; children: ReactNode; note?: string}) {
-  return <div className={styles.item}><dt>{label}</dt><dd>{children}{note && <small>{note}</small>}</dd></div>;
 }
 function metricGroup(key:string) {
   if (key.includes("growth")) return "Growth";
@@ -51,22 +45,7 @@ export function fundamentalSources(profile:Profile) {
     return (names[source]??source)+" · "+dateLabel(first)+(first===last?"":" – "+dateLabel(last));
   }).join(" | ");
 }
-function ProfileData({data: p, company}: {data: Profile; company: boolean}) {
-  if (company) return <section id="about" className="reportBlock"><h2>About the company</h2><div className="card companyCard">
-    <CompanyDescription ticker={p.ticker} market="india" compact/>
-    <div className={styles.block}>
-      <dl className={styles.grid}>
-        <Detail label="Industry" note={p.classification_source && p.classification_date ? from(p.classification_source,p.classification_date) : undefined}>{p.industry ?? "Unavailable"}</Detail>
-        {p.sector && p.sector !== p.industry && <Detail label="Sector">{p.sector}</Detail>}
-        <Detail label="Index size segment">{p.cap_segment ? p.cap_segment[0].toUpperCase() + p.cap_segment.slice(1) + " cap" : "Unclassified"}</Detail>
-        <Detail label="Directory status">{p.active ? "Active" : "Inactive"}</Detail>
-      </dl>
-      {!!p.memberships.length && <div className={styles.members}>
-        <span>Index and F&O membership</span><ul>{p.memberships.map(m =>
-          <li key={m.code} title={`Observed ${dateLabel(m.observed_on)}`}>{m.name}</li>)}</ul>
-      </div>}
-    </div>
-  </div></section>;
+function ProfileData({data: p}: {data: Profile}) {
   return <section className="reportBlock" id="fundamentals"><h2>Fundamentals and estimates</h2>
     <div className="estimateGrid">{p.analyst.map(m=><article className="card" key={m.key}>
       <small>{m.label}</small><strong>{metricValue(m)}</strong></article>)}</div>
@@ -88,7 +67,7 @@ function ProfileData({data: p, company}: {data: Profile; company: boolean}) {
   </section>;
 }
 
-export function StockProfile({ticker,company=false}: {ticker: string;company?:boolean}) {
+export function StockProfile({ticker}: {ticker: string}) {
   const session = useSession();
   const encoded = encodeURIComponent(ticker);
   const query = useQuery({queryKey: ["stock-profile",ticker,session.data?.id], enabled: !!session.data,
@@ -100,5 +79,5 @@ export function StockProfile({ticker,company=false}: {ticker: string;company?:bo
   if (query.isError) return query.error instanceof ApiError && query.error.status === 404
     ? <State>No company profile is available for {ticker}.</State> : <State error>{query.error.message}</State>;
   if (!query.data) return <State>Loading company profile…</State>;
-  return <ProfileData data={query.data} company={company}/>;
+  return <ProfileData data={query.data}/>;
 }

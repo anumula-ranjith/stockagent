@@ -97,6 +97,14 @@ body:has(.dossier) :is(.topbar,.us-header,.footer) .shell {width:min(1192px,calc
 body:has(.dossier) .topbar-inner {min-height:62px}
 .dossier .dossierBody {gap:18px}
 .dossier .hero {margin-bottom:8px}
+.dossier .hero-row:has(.heroCompanyDescription) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:start}
+.dossier .hero-row:has(.heroCompanyDescription) .co {grid-column:1/-1}
+.dossier .heroCompanyDescription {min-width:0;scroll-margin-top:84px}
+.dossier .heroCompanyDescription .companySummary {max-width:76ch;color:var(--ink-2);line-height:1.6}
+.dossier .heroCompanyDescription p {margin:0;overflow-wrap:anywhere}
+.dossier .heroCompanyDescription .text-link {margin:6px 0 0}
+.dossier .heroCompanyDescription small {display:block;margin-top:4px}
+@media(max-width:760px){.dossier .hero-row:has(.heroCompanyDescription){grid-template-columns:minmax(0,1fr);gap:16px}}
 .dossier .heroTools .text-link {margin:0}
 .dossier .heroTools input,.dossier .heroTools button {min-height:32px;height:32px;border-radius:12px}
 .dossier .hero-actions {margin:0}
