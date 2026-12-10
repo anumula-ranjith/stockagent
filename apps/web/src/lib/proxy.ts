@@ -2,8 +2,8 @@ import type { NextRequest } from "next/server";
 import { isIP } from "node:net";
 
 const origin = new URL(process.env.API_ORIGIN || "http://127.0.0.1:8701");
-const reads = /^(market-release|company-description\/(?:india|us)\/[^/]+|market-signals\/[^/]+|company-news(?:\/(?:companies|latest|export\.csv))?|market-feed\/provisional\/[^/]+|market-feed\/stock\/[^/]+\/(?:quote|candles|derivatives)|admin\/(?:angel-one(?:\/scheduled-runs)?|crossover-email(?:\/preferences)?|factor-coverage|overview|runs(?:\/[0-9a-f-]+)?|schedules|quality|users|audit)|screener\/(?:market-status|technical-coverage)|health|me|universe|combine|ranker\/(?:snapshot|latest)|backtest\/latest|(?:prices|news|news-status|scores|agents|sentiment|jobs|stock-memberships|stock-profile)\/[^/]+|portfolios(?:\/[^/]+)?|watchlists(?:\/[^/]+)?|brokers\/angel-one\/snapshot)$/;
-const writes = /^(market-feed\/subscribe\/[^/]+|market-feed\/watchlist\/[0-9a-f-]+|admin\/(?:angel-one\/connect|runs(?:\/[0-9a-f-]+\/(?:retry|cancel))?|schedules\/(?:morning|evening)|users\/[0-9a-f-]+\/(?:role|access)|crossover-email\/(?:preference|retry))|stock-memberships\/[^/]+\/watchlists|login|logout|signup|register|verify-email|account\/username|resend-verification|forgot-password|reset-password|change-password|backtest\/run|screener\/(?:run|export|email)|ranker\/(?:snapshot|backtest)|(?:ranker|screener)\/stock\/[^/]+|portfolios(?:\/[^/]+(?:\/entries(?:\/[^/]+)?)?)?|watchlists(?:\/[^/]+(?:\/items\/[^/]+)?)?|brokers\/angel-one\/(?:sync|snapshot))$/;
+const reads = /^(market-release|company-description\/(?:india|us)\/[^/]+|market-signals\/[^/]+|company-news(?:\/(?:companies|latest|export\.csv))?|market-feed\/provisional\/[^/]+|market-feed\/stock\/[^/]+\/(?:quote|candles|derivatives)|admin\/(?:technical-strategies|angel-one(?:\/scheduled-runs)?|crossover-email(?:\/preferences)?|factor-coverage|overview|runs(?:\/[0-9a-f-]+)?|schedules|scheduled-tasks|quality|users|audit)|screener\/(?:market-status|technical-coverage)|health|me|universe|combine|ranker\/(?:snapshot|latest)|backtest\/latest|(?:prices|news|news-status|scores|agents|sentiment|jobs|stock-memberships|stock-profile)\/[^/]+|portfolios(?:\/[^/]+)?|watchlists(?:\/[^/]+)?|brokers\/angel-one\/snapshot)$/;
+const writes = /^(market-feed\/subscribe\/[^/]+|market-feed\/watchlist\/[0-9a-f-]+|admin\/(?:technical-strategies|angel-one\/connect|runs(?:\/[0-9a-f-]+\/(?:retry|cancel))?|schedules\/(?:morning|evening)|users\/[0-9a-f-]+\/(?:role|access)|crossover-email\/(?:preference|retry))|stock-memberships\/[^/]+\/watchlists|login|logout|signup|register|verify-email|account\/username|resend-verification|forgot-password|reset-password|change-password|backtest\/run|screener\/(?:run|export|email)|ranker\/(?:snapshot|backtest)|(?:ranker|screener)\/stock\/[^/]+|portfolios(?:\/[^/]+(?:\/(?:entries(?:\/[^/]+)?|levels))?)?|watchlists(?:\/[^/]+(?:\/items\/[^/]+)?)?|brokers\/angel-one\/(?:sync|snapshot))$/;
 
 export async function proxy(request: NextRequest, segments: string[], operations = false) {
   if (segments.some(segment => !segment || segment === "." || segment === ".." || /[\/\\]/.test(segment))) {
@@ -16,7 +16,7 @@ export async function proxy(request: NextRequest, segments: string[], operations
     : (request.method === "POST" && path === "ranker/daily-picks")
       || (["PUT","DELETE"].includes(request.method) && path === "ranker/daily-picks/schedule");
   const strategies = read ? /^strategies(?:\/[0-9a-f-]+\/(?:history|crossovers|sessions)|\/portfolio\/[0-9a-f-]+)?$/.test(path)
-    : (request.method === "POST" && /^strategies(?:\/preview|\/[0-9a-f-]+\/(?:run|email|actions))?$/.test(path))
+    : (request.method === "POST" && /^strategies(?:\/(?:preview|histogram-(?:buy|sell))|\/[0-9a-f-]+\/(?:run|email|actions))?$/.test(path))
       || (request.method === "PUT" && /^strategies\/[0-9a-f-]+(?:\/daily-alert-recipients)?$/.test(path));
   if (!operations && !usMarket && !dailyPicks && !strategies && !(read ? reads : writes).test(path)) {
     return new Response(null, { status: 404 });
@@ -73,7 +73,7 @@ export async function proxy(request: NextRequest, segments: string[], operations
       body: read ? undefined : await request.text(),
       cache: "no-store",
       redirect: "manual",
-      signal: AbortSignal.timeout(strategies ? 240000 : dailyPicks ? 90000 : path === "brokers/angel-one/sync" ? 45000 : 30000),
+      signal: AbortSignal.timeout(strategies || path === "admin/technical-strategies" ? 240000 : dailyPicks ? 90000 : path === "brokers/angel-one/sync" ? 45000 : 30000),
     });
   } catch {
     return Response.json({ detail: "The research API is unavailable" }, {

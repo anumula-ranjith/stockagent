@@ -1,5 +1,6 @@
 "use client";
 
+
 import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, HistogramSeries, LineSeries,
   type CandlestickData, type HistogramData, type LineData, type SeriesMarker, type UTCTimestamp } from "lightweight-charts";
 import { useTheme } from "next-themes";
@@ -11,7 +12,8 @@ import { dateLabel, rupees } from "@/lib/utils";
 import { State } from "./presentation";
 
 type Cross = {time: UTCTimestamp; direction: "up" | "down"};
-const defaultVisibility = { fast: true, slow: true, macd: true, signal: true, histogram: true, crossovers: true };
+const defaultVisibility = { fast: true, slow: true, macd: true, signal: true, histogram: true, crossovers: true, rsi: true };
+const rsiPeriod = 14;
 type Visibility = typeof defaultVisibility;
 type Indicator = keyof Visibility;
 const preferenceKey = "quantora.chart.indicators.v1";
@@ -65,6 +67,28 @@ function ema(values: (number | null)[], span: number): (number | null)[] {
     current = count ? alpha * value + (1 - alpha) * current : value;
     count++;
     return count >= span ? current : null;
+  });
+}
+
+function wilderRsi(closes: (number | null)[], period: number): (number | null)[] {
+  let gain = 0, loss = 0, count = 0;
+  return closes.map((close, i) => {
+    const previous = closes[i - 1];
+    if (close == null || previous == null) {
+      gain = loss = count = 0;
+      return null;
+    }
+    const change = close - previous;
+    count++;
+    if (count <= period) {
+      gain += Math.max(change, 0) / period;
+      loss += Math.max(-change, 0) / period;
+    } else {
+      gain += (Math.max(change, 0) - gain) / period;
+      loss += (Math.max(-change, 0) - loss) / period;
+    }
+    if (count < period) return null;
+    return loss === 0 ? (gain === 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss);
   });
 }
 
@@ -124,17 +148,28 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
     const macdFast = ema(adjusted, periods.macd_fast), macdSlow = ema(adjusted, periods.macd_slow);
     const macd = macdFast.map((value, i) => value == null || macdSlow[i] == null ? null : value - macdSlow[i]!);
     const signal = ema(macd, periods.macd_signal);
+    const rsi = wilderRsi(adjusted, rsiPeriod);
+    const average = rsi.map((_, i) => {
+      const window = rsi.slice(Math.max(0, i + 1 - rsiPeriod), i + 1);
+      return window.length === rsiPeriod && window.every((v): v is number => v !== null)
+        ? window.reduce((sum, v) => sum + v, 0) / rsiPeriod : null;
+    });
     const cutoff = days === 3650 ? 0 : (times.at(-1) ?? 0) - days * 86400;
     const candles: CandlestickData<UTCTimestamp>[] = [];
     const bars = new Map<UTCTimestamp, PriceBar>();
     const fastLine: LineData<UTCTimestamp>[] = [], slowLine: LineData<UTCTimestamp>[] = [];
     const macdLine: LineData<UTCTimestamp>[] = [], signalLine: LineData<UTCTimestamp>[] = [];
     const histogram: HistogramData<UTCTimestamp>[] = [];
+    const averageLine: LineData<UTCTimestamp>[] = [];
+    const rsiLine: LineData<UTCTimestamp>[] = [];
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i], time = times[i];
       if (!Number.isFinite(time) || time < cutoff) continue;
       candles.push({time, open: row.open!, high: row.high!, low: row.low!, close: row.close!});
       bars.set(time, row);
+      if (average[i] != null) averageLine.push({time, value:average[i]!});
+      const oscillator = rsi[i];
+      if (oscillator != null) rsiLine.push({time,value:oscillator});
       // Indicators use adjusted closes, displayed in each bar's traded-price units.
       const basisClose = adjusted[i];
       const scale = basisClose && basisClose > 0 ? row.close! / basisClose : null;
@@ -148,7 +183,8 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
         histogram.push({time, value, color: value >= 0 ? "#35b98d88" : "#e7797088"});
       }
     }
-    return {candles, bars, previousCloses, fastLine, slowLine, macdLine, signalLine, histogram,
+    return {candles, bars, previousCloses, fastLine, slowLine, macdLine, signalLine, histogram, rsiLine, averageLine,
+      rsiMarkers: markers(crosses(times, rsi, average).filter(event => event.time >= cutoff), undefined, "any", "RSI", colors),
       emaMarkers: markers(crosses(times, fast, slow).filter(event => event.time >= cutoff), times.at(-1 - periods.ema_sessions_ago), rules.ema_rule, "EMA", colors),
       macdMarkers: markers(crosses(times, macd, signal).filter(event => event.time >= cutoff), times.at(-1 - periods.macd_sessions_ago), rules.macd_rule, "MACD", colors)};
   }, [prices, periods, rules, days, colors]);
@@ -158,13 +194,14 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
     const css = getComputedStyle(host.current);
     const color = (token: string) => css.getPropertyValue(token).trim();
     const chart = createChart(host.current, {autoSize: true,
-      layout: {background: {type: ColorType.Solid, color: color("--panel")}, textColor: color("--muted"), fontFamily: css.fontFamily, attributionLogo: true},
+      layout: {background: {type: ColorType.Solid, color: color("--panel")}, textColor: color("--muted"), fontFamily: css.fontFamily, attributionLogo: true, panes: {separatorColor: color("--line")}},
       grid: {vertLines: {visible: false}, horzLines: {color: color("--line")}},
       timeScale: {borderColor: color("--line")}, rightPriceScale: {borderColor: color("--line")},
       localization: {priceFormatter: (price: number) => price.toLocaleString(currency === "USD" ? "en-US" : "en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2})}});
     const price = chart.addSeries(CandlestickSeries, {upColor: color("--long"), downColor: color("--short"), borderVisible: false,
       wickUpColor: color("--long"), wickDownColor: color("--short")});
     price.setData(data.candles);
+    chart.panes()[0].setStretchFactor(1);
     const volumes = Array.from(data.bars).flatMap(([time, bar]) =>
       bar.volume != null && Number.isFinite(bar.volume) && bar.volume >= 0
         ? [{time, value: bar.volume, color: color(bar.close! >= bar.open! ? "--long" : "--short")}] : []);
@@ -184,16 +221,31 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
     const emaMarkers = createSeriesMarkers(price, []);
 
     function addMacdPane() {
-      const histogram = chart.addSeries(HistogramSeries, {priceLineVisible: false, lastValueVisible: false}, 1);
-      const macd = chart.addSeries(LineSeries, {color: color("--ink"), lineWidth: 2, priceLineVisible: false}, 1);
-      const signal = chart.addSeries(LineSeries, {color: "#e09422", lineWidth: 2, priceLineVisible: false}, 1);
+      const index = chart.panes().length;
+      const histogram = chart.addSeries(HistogramSeries, {priceLineVisible: false, lastValueVisible: false}, index);
+      const macd = chart.addSeries(LineSeries, {color: color("--ink"), lineWidth: 2, priceLineVisible: false}, index);
+      const signal = chart.addSeries(LineSeries, {color: "#e09422", lineWidth: 2, priceLineVisible: false}, index);
       histogram.setData(data.histogram);
       macd.setData(data.macdLine);
       signal.setData(data.signalLine);
-      chart.panes()[1].setHeight(160);
+      chart.panes()[index].setStretchFactor(0.42);
+      macd.priceScale().applyOptions({scaleMargins: {top: 0.12, bottom: 0.22}});
       return { histogram, macd, signal, markers: createSeriesMarkers(macd, []) };
     }
+    function addRsiPane() {
+      const index = chart.panes().length;
+      const series = chart.addSeries(LineSeries, {title: "RSI 14", color: "#9563d2", lineWidth: 2,
+        priceLineVisible: false, autoscaleInfoProvider: () => ({priceRange:{minValue:0,maxValue:100}})}, index);
+      series.setData(data.rsiLine);
+      for (const level of [30, 50, 70]) series.createPriceLine({price:level,color:color("--muted"),lineWidth:1,axisLabelVisible:true});
+      chart.panes()[index].setStretchFactor(0.82);
+      series.priceScale().applyOptions({scaleMargins: {top: 0.14, bottom: 0.06}});
+      const smoothing = chart.addSeries(LineSeries, {title:"RSI SMA 14", color:"#e3b619", lineWidth:2, priceLineVisible:false}, index);
+      smoothing.setData(data.averageLine);
+      return {series, smoothing, markers:createSeriesMarkers(series, [])};
+    }
     let lower: ReturnType<typeof addMacdPane> | undefined;
+    let oscillator: ReturnType<typeof addRsiPane> | undefined;
     applyVisibility.current = value => {
       fast.applyOptions({visible: value.fast});
       slow.applyOptions({visible: value.slow});
@@ -211,6 +263,16 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
         chart.removeSeries(lower.histogram);
         lower = undefined;
       }
+      if (value.rsi && data.rsiLine.length) {
+        oscillator ??= addRsiPane();
+        oscillator.markers.setMarkers(value.crossovers ? data.rsiMarkers : []);
+      }
+      else if (oscillator) {
+        oscillator.markers.detach();
+        chart.removeSeries(oscillator.smoothing);
+        chart.removeSeries(oscillator.series);
+        oscillator = undefined;
+      }
     };
     chart.timeScale().fitContent();
     return () => { applyVisibility.current = null; chart.remove(); };
@@ -225,7 +287,7 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
     ["fast", `EMA ${periods.ema_fast}`, "ema-fast"], ["slow", `EMA ${periods.ema_slow}`, "ema-slow"],
     ["macd", `MACD ${periods.macd_fast}/${periods.macd_slow}`, "macd-line"],
     ["signal", `Signal ${periods.macd_signal}`, "signal-line"], ["histogram", "Histogram", "histogram"],
-    ["crossovers", "Crossovers"],
+    ["crossovers", "Crossovers"], ["rsi", "RSI 14"],
   ];
   const active = controls.filter(([key]) => visible[key] && (key !== "crossovers"
     || (visible.fast && visible.slow) || (visible.macd && visible.signal)));
@@ -243,7 +305,8 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
         </button>;
       })}
     </div>
-    <div className="chart-area indicator-chart" ref={host} role="img"
+    {visible.rsi && <p className="subtle">Purple: RSI (14). Yellow: 14-session SMA of RSI. An upward cross marks a buy and a downward cross marks a sell.</p>}
+    <div className="chart-area indicator-chart" data-rsi-visible={visible.rsi && data.rsiLine.length > 0} ref={host} role="img"
       aria-label={["Price candlesticks", ...active.map(([, label]) => label)].join(", ")}/>
     {(active.some(([key]) => key === "crossovers") || visible.histogram) && <div className="indicator-legend">
       {active.some(([key]) => key === "crossovers") && <>

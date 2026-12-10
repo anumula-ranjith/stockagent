@@ -10,7 +10,7 @@ from html import escape
 from typing import Literal
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from stock_agents.api.screener import History, Screen, ema, evaluate, load_history
 from stock_agents.common.mail import MailDeliveryError, deliver_message
@@ -18,6 +18,7 @@ from stock_agents.engine.daily_picks import IST, closed_through
 from stock_agents.engine.rank_universe import UniverseSelection, universe_metadata
 from stock_agents.engine.ranker import RankSettings, score_book
 from stock_agents.engine.ranker_inputs import snapshot_inputs
+from stock_agents.factors.screen_technical import relative_strength_index
 from stock_agents.storage.warehouse import connect
 
 log = logging.getLogger(__name__)
@@ -30,13 +31,23 @@ class StrategyConfig(BaseModel):
     macd_lookback: int = Field(4, ge=1, le=20)
     combined_lookback: int = Field(3, ge=1, le=20)
     require_above: bool = True
-    signal_mode: Literal["either", "both_with_today"] = "either"
+    signal_mode: Literal["either", "both_with_today", "histogram_turn", "rsi_recovery", "rsi_crossover", "custom_screen"] = "either"
     top_combined: int | None = Field(None, ge=1, le=500)
+    min_histogram_pct: float | None = Field(None, gt=0, le=100, allow_inf_nan=False)
 
     direction: Literal["buy", "sell"] = "buy"
 
+    @model_validator(mode="after")
+    def validate_histogram_filter(self):
+        if self.min_histogram_pct is not None and self.signal_mode == "histogram_turn":
+            raise ValueError("The minimum histogram percentage applies to crossover signals.")
+        return self
+
     def fingerprint(self):
-        return sha256(self.model_dump_json(exclude={"direction"} if self.direction == "buy" else set()).encode()).hexdigest()
+        excluded = {"direction"} if self.direction == "buy" else set()
+        if self.min_histogram_pct is None:
+            excluded.add("min_histogram_pct")
+        return sha256(self.model_dump_json(exclude=excluded).encode()).hexdigest()
 
 
 def through(history: History, day) -> History:
@@ -117,12 +128,57 @@ def evaluate_strategy(history: History, config: StrategyConfig, *, ranking=None)
     result = evaluate(history, q)
     result.update(ranking or {})
     result["direction"] = config.direction
+    if config.signal_mode == "custom_screen":
+        return {**result, "signal_mode": config.signal_mode, "events": [],
+                "condition_metrics": list(dict.fromkeys(rule.metric for rule in q.technical_rules)),
+                "rows": [{**row, "signal": config.direction} for row in result["rows"]
+                         if row["close"] is not None]}
     if not result["asof"]:
         return {**result, "events": [], "rows": []}
     close = history.close
+    if config.signal_mode == "rsi_crossover":
+        rsi = relative_strength_index(close, q.rsi_period)
+        average = rsi.rolling(14).mean()
+        spread = rsi - average if config.direction == "buy" else average - rsi
+        crossed = (spread.gt(0) & spread.shift().le(0)).iloc[-1]
+        rows = []
+        for row in result["rows"]:
+            ticker = row["ticker"]
+            if crossed[ticker]:
+                rows.append({**row, "signal": config.direction, "rsi": float(rsi[ticker].iloc[-1]),
+                             "previous_rsi": float(rsi[ticker].iloc[-2]), "rsi_average": float(average[ticker].iloc[-1])})
+        return {**result, "signal_mode": config.signal_mode, "rows": rows, "events": []}
+    if config.signal_mode == "rsi_recovery":
+        rsi = relative_strength_index(close, q.rsi_period)
+        crossed = (rsi.gt(30) & rsi.shift().le(30)).iloc[-1]
+        rows = [
+            {**row, "signal": "buy", "rsi": float(rsi[row["ticker"]].iloc[-1]),
+             "previous_rsi": float(rsi[row["ticker"]].iloc[-2])}
+            for row in result["rows"] if crossed[row["ticker"]]
+        ]
+        return {**result, "direction": "buy", "signal_mode": config.signal_mode,
+                "rows": rows, "events": []}
     ema_diff = ema(close, q.ema_fast) - ema(close, q.ema_slow)
     macd = ema(close, q.macd_fast) - ema(close, q.macd_slow)
     macd_diff = macd - ema(macd, q.macd_signal)
+    histogram_pct = None
+    if config.min_histogram_pct is not None:
+        last_close = close.iloc[-1]
+        histogram_pct = 100 * macd_diff.iloc[-1] / last_close.where(last_close.gt(0))
+        result["min_histogram_pct"] = config.min_histogram_pct
+    if config.signal_mode == "histogram_turn":
+        # A buy is a negative histogram that starts rising. A sell mirrors it.
+        oriented = macd_diff if config.direction == "buy" else -macd_diff
+        slope = oriented.diff()
+        turned = oriented.lt(0) & slope.gt(0) & slope.shift().le(0)
+        rows = []
+        for row in result["rows"]:
+            ticker = row["ticker"]
+            if row["close"] is not None and bool(turned[ticker].iloc[-1]):
+                rows.append({**row, "signal": config.direction,
+                             "histogram": float(macd_diff[ticker].iloc[-1]),
+                             "histogram_previous": float(macd_diff[ticker].iloc[-2])})
+        return {**result, "signal_mode": config.signal_mode, "rows": rows, "events": []}
     if config.direction == "sell":
         ema_diff = -ema_diff
         macd_diff = -macd_diff
@@ -160,6 +216,9 @@ def evaluate_strategy(history: History, config: StrategyConfig, *, ranking=None)
         if config.signal_mode == "both_with_today":
             qualifies = eb and mb and bool(crossed_today)
             extreme = qualifies
+        if histogram_pct is not None:
+            strength = histogram_pct[ticker] if config.direction == "buy" else -histogram_pct[ticker]
+            qualifies = qualifies and bool(strength >= config.min_histogram_pct)
         if ticker in ranked:
             ranked[ticker].update(
                 {
@@ -175,6 +234,7 @@ def evaluate_strategy(history: History, config: StrategyConfig, *, ranking=None)
                 {
                     **row,
                     "signal": f"extreme_{config.direction}" if extreme else config.direction,
+                    **({"histogram_pct": float(histogram_pct[ticker])} if histogram_pct is not None else {}),
                     f"ema_{config.direction}": eb,
                     f"macd_{config.direction}": mb,
                     "ema_dates": ed,
@@ -283,6 +343,8 @@ def strategy_message(strategy, batch, recipient):
             f"Top {config.top_combined} {q.index_code} stocks by the default Combined score, "
             "selected before crossover filters. " + description
         )
+    if config.min_histogram_pct is not None:
+        description += f" The latest MACD histogram must reach {config.min_histogram_pct:g}% of the closing price in the {side} direction."
     lines = [
         f"{title} · completed session {batch['asof']}",
         f"{len(buys)} {side} companies | {len(extreme)} Extreme {side} companies",

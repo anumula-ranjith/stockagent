@@ -240,7 +240,10 @@ def chart_history(history: History | None = None):
     """Append the same validated OHLCV session as the stock chart, in adjusted units."""
     from stock_agents.api.provisional import visible_snapshot
     h = history if history is not None else cached_history()
-    capture = visible_snapshot()
+    return overlay_quotes(h, visible_snapshot())
+
+
+def overlay_quotes(h, capture):
     if not capture or h.raw.empty:
         return h, None
     day = pd.Timestamp(capture["trade_date"])
@@ -503,16 +506,16 @@ def screen_market_status(_user: CurrentUser):
     if provisional and (update is None or provisional['captured_at'] > update.completed_at):
         update = PriceUpdate(completed_at=provisional['captured_at'], trade_date=provisional['trade_date'],
                              method="Validated provisional capture")
-    capture_at = datetime.combine(today, time(15, 16), TZ)
-    if scheduled and scheduled.status in {"ok", "partial", "failed"}:
+    capture_at = datetime.combine(today, time(16), TZ)
+    if scheduled and scheduled.ended_at and scheduled.ended_at.replace(tzinfo=UTC) >= capture_at and scheduled.status in {"ok", "partial", "failed"}:
         status = "complete" if scheduled.status == "ok" else scheduled.status
     else:
         calendar = market_calendar().schedule(today, today)
-        if calendar.empty or not calendar.iloc[0].market_open <= capture_at < calendar.iloc[0].market_close:
+        if calendar.empty:
             status = "market_closed"
-        elif now < capture_at:
+        elif now < max(capture_at, calendar.iloc[0].market_close):
             status = "upcoming"
-        elif now.time() < time(15, 30):
+        elif now < max(capture_at, calendar.iloc[0].market_close) + timedelta(minutes=30):
             status = "awaiting_result"
         else:
             status = "unrecorded"

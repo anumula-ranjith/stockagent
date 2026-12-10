@@ -15,7 +15,7 @@ from sqlalchemy import text
 from stock_agents.storage.publication import dataset
 
 
-def publish(conn, day: date, members, bars: dict) -> bool:
+def publish(conn, day: date, members, bars: dict, *, reconfirm=False) -> bool:
     """Publish only a full incoming capture, never a union of partial attempts."""
     expected = set(members)
     if not expected or set(bars) != expected:
@@ -52,7 +52,7 @@ def publish(conn, day: date, members, bars: dict) -> bool:
                 if (datetime.fromisoformat(payload[ticker]['time']) < datetime.fromisoformat(old[ticker]['time'])
                         or payload[ticker]['volume'] < old[ticker]['volume']):
                     return False
-            if payload == old:
+            if payload == old and not reconfirm:
                 return False
     conn.execute(text("""INSERT INTO public.angel_price_publication(id,revision,trade_date,captured_at,payload)
         VALUES (1,:revision,:day,:captured,CAST(:payload AS jsonb))

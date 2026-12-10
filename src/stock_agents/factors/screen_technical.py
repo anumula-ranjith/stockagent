@@ -109,12 +109,17 @@ def rma(frame, period):
     )
 
 
-def compute(close, high, low, volume, q):
+def relative_strength_index(close, period):
     delta = close.diff()
-    gain = rma(delta.clip(lower=0), q.rsi_period)
-    loss = rma(-delta.clip(upper=0), q.rsi_period)
+    gain = rma(delta.clip(lower=0), period)
+    loss = rma(-delta.clip(upper=0), period)
     rsi = 100 - 100 / (1 + gain / loss.replace(0, np.nan))
-    rsi = rsi.mask(loss.eq(0) & gain.gt(0), 100).mask(loss.eq(0) & gain.eq(0), 50)
+    return rsi.mask(loss.eq(0) & gain.gt(0), 100).mask(loss.eq(0) & gain.eq(0), 50)
+
+
+def compute(close, high, low, volume, q):
+    rsi = relative_strength_index(close, q.rsi_period)
+    delta = close.diff()
     previous = close.shift()
     tr = pd.DataFrame(
         np.maximum.reduce(

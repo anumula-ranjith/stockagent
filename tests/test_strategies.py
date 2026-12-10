@@ -50,6 +50,16 @@ def test_crossovers_require_observed_transition_and_count_trading_sessions():
     assert crossovers(diff, 1)["CROSS"] == []
 
 
+def test_crossover_buy_histogram_is_an_additional_filter():
+    original = rules(signal_mode="both_with_today")
+    before = evaluate_strategy(prices(), original)
+    assert [row["ticker"] for row in before["rows"]] == ["CROSS"]
+    filtered = evaluate_strategy(prices(), rules(signal_mode="both_with_today", min_histogram_pct=0.10))
+    assert filtered["rows"][0]["histogram_pct"] >= 0.10
+    assert not evaluate_strategy(prices(), rules(signal_mode="both_with_today", min_histogram_pct=20))["rows"]
+    assert evaluate_strategy(prices(), original) == before
+
+
 def test_extreme_buy_combines_different_days_and_windows_expire():
     result = evaluate_strategy(prices(), rules())
     assert [r["ticker"] for r in result["rows"]] == ["CROSS"]
@@ -647,3 +657,6 @@ def test_sell_scan_mirrors_buy_windows_and_keeps_raw_prices():
     assert row["macd_crossover_date"] == "2026-03-04"
     assert row["close"] == mirrored["CROSS"].iloc[-1]
     assert all(r["ticker"] != "CROSS" for r in evaluate_strategy(bearish, rules())["rows"])
+    filtered = evaluate_strategy(bearish, rules(direction="sell", min_histogram_pct=0.10))
+    assert filtered["rows"][0]["histogram_pct"] <= -0.10
+    assert not evaluate_strategy(bearish, rules(direction="sell", min_histogram_pct=20))["rows"]

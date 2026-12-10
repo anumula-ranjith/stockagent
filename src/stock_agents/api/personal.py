@@ -80,7 +80,21 @@ class QuoteOut(BaseModel):
     change_pct: float | None
 
 
+class HoldingLevels(BaseModel):
+    ticker: str = Field(min_length=1, max_length=40)
+    stop_loss: float | None = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
+    target: float | None = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def validate_range(self):
+        if self.stop_loss is not None and self.target is not None and self.target <= self.stop_loss:
+            raise ValueError("Target must be above stop-loss")
+        return self
+
+
 class HoldingOut(BaseModel):
+    stop_loss: float | None = None
+    target: float | None = None
     ticker: str
     quantity: float
     cost_basis: float
@@ -271,6 +285,21 @@ async def delete_portfolio(portfolio_id: UUID, user: CurrentUser, session: Sessi
     await session.commit()
 
 
+@router.post("/portfolios/{portfolio_id}/levels", status_code=204)
+async def save_holding_levels(portfolio_id: UUID, body: HoldingLevels, user: CurrentUser, session: Session):
+    account = await portfolio_for(session, user.id, portfolio_id, lock=True)
+    ledger = valid_ledger(await entries_for(session, account.id))
+    if body.ticker not in ledger["holdings"]:
+        raise HTTPException(404, "Open holding not found")
+    levels = dict(account.holding_levels or {})
+    if body.stop_loss is None and body.target is None:
+        levels.pop(body.ticker, None)
+    else:
+        levels[body.ticker] = body.model_dump(exclude={"ticker"})
+    account.holding_levels = levels
+    await session.commit()
+
+
 @router.get("/portfolios/{portfolio_id}", response_model=PortfolioDetail)
 async def portfolio_detail(portfolio_id: UUID, user: CurrentUser, session: Session):
     account = await portfolio_for(session, user.id, portfolio_id)
@@ -290,7 +319,7 @@ async def portfolio_detail(portfolio_id: UUID, user: CurrentUser, session: Sessi
         else:
             market_value += value
             unrealized += value - basis
-        holdings.append(HoldingOut(ticker=ticker, quantity=qty, cost_basis=basis, average_cost=basis / qty,
+        holdings.append(HoldingOut(**(account.holding_levels or {}).get(ticker, {}), ticker=ticker, quantity=qty, cost_basis=basis, average_cost=basis / qty,
             close=quote.close, price_date=quote.price_date, market_value=value,
             unrealized_pnl=value - basis if value is not None else None, weight_pct=None))
     for holding in holdings:

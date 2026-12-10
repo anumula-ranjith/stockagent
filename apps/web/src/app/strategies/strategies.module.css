@@ -58,3 +58,21 @@
 .fold > summary:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; border-radius:var(--radius); }
 .fold .top { margin-bottom:0; }
 .sell { display:inline-block; padding:5px 9px; border-radius:var(--radius); color:var(--short); background:color-mix(in srgb,var(--short) 10%,var(--panel)); font-weight:650; font-size:12px; }
+.scanStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scanSpinner {
+  flex: none;
+  animation: scanSpin 800ms linear infinite;
+}
+
+@keyframes scanSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scanSpinner { animation: none; }
+}

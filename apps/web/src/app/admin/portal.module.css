@@ -142,6 +142,13 @@
 }
 
 .root table { width:100%; }
+.taskScroll {max-height:65vh;overflow:auto;margin:14px 0;}
+.taskScroll table {min-width:740px;}
+.taskScroll th {position:sticky;top:0;z-index:1;background:var(--panel);}
+.taskScroll td {vertical-align:top;white-space:normal;}
+.taskScroll td:first-child {min-width:240px;max-width:28rem;}
+.taskScroll td small {display:block;color:var(--muted);margin-top:4px;}
+.taskScroll td p {margin:6px 0 0;}
 .root th, .root td {
   text-align:left;
   padding:12px 14px;

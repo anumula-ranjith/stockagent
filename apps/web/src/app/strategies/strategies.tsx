@@ -1,9 +1,10 @@
 "use client";
 
+
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ChevronDown, Info, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { Info, LoaderCircle, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useSession } from "@/components/providers";
 import { SignInNotice, State } from "@/components/presentation";
@@ -12,7 +13,7 @@ import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { ResultActions } from "./result-actions";
-import { signalLabel as label, newStrategy, strategyBody, strategyDraft, type Strategy, type StrategyBatch, type StrategyDraft, type StrategyHistory, type StrategyResult, type SignalRow } from "@/lib/strategy-types";
+import { histogramStrategyNames, signalLabel as label, newStrategy, strategyBody, strategyDraft, type Strategy, type StrategyBatch, type StrategyDraft, type StrategyHistory, type StrategyResult, type SignalRow, type Direction } from "@/lib/strategy-types";
 import s from "../screener/screener.module.css";
 import c from "./strategies.module.css";
 
@@ -29,14 +30,8 @@ const columns:ColumnDef<SignalRow>[] = [
   {accessorKey:"industry",header:"Industry"},
   {id:"portfolio",header:"Review",cell:({row})=><Link href={`/portfolio?ticker=${encodeURIComponent(row.original.ticker)}`}>Open portfolio</Link>},
 ];
-const rankingColumns:ColumnDef<SignalRow>[]=[
-  {accessorKey:"combined_rank",header:"Combined rank"},
-  {accessorKey:"combined_score",header:"Combined score",cell:({row})=>num(row.original.combined_score??null)},
-  {id:"today",header:"Crossed this session",cell:({row})=>row.original.crossed_today?.join(' + ')||'—'},
-];
-
 function StrategyInfo({draft, indexName}:{draft:StrategyDraft; indexName:string}) {
-  const {screen, top_combined, ema_lookback, macd_lookback, combined_lookback} = draft;
+  const {screen, ema_lookback, macd_lookback, combined_lookback} = draft;
   const side=label(draft.direction);
   const position=draft.direction==="sell"?"below":"above";
   const paired = draft.signal_mode === "both_with_today";
@@ -47,9 +42,7 @@ function StrategyInfo({draft, indexName}:{draft:StrategyDraft; indexName:string}
       <header><h2 id="strategy-info-title">{draft.name.trim() || "Crossover strategy"}</h2>
         <button type="button" className="icon-button" aria-label="Close strategy explanation"
           popoverTarget="strategy-info" popoverTargetAction="hide"><X size={18}/></button></header>
-      <p>{top_combined !== null && Number.isFinite(top_combined)
-        ? `The current settings rank stocks in ${indexName} by Combined score and check the top ${top_combined} for crossovers.`
-        : `The current settings check stocks in ${indexName} for crossovers.`}</p>
+      <p>The current settings check stocks in {indexName} for crossovers.</p>
       <ul>
         <li>EMA {screen.ema_fast} crosses {position} EMA {screen.ema_slow} within the latest {ema_lookback || "…"} trading sessions.</li>
         <li>MACD ({screen.macd_fast}, {screen.macd_slow}) crosses {position} its {screen.macd_signal}-session signal line within the latest {macd_lookback || "…"} trading sessions.</li>
@@ -63,33 +56,6 @@ function StrategyInfo({draft, indexName}:{draft:StrategyDraft; indexName:string}
       <p>All windows include the latest price session. Your universe and screener filters also apply.</p>
     </section>
   </>;
-}
-
-function RankedShortlist({result}:{result:StrategyResult}) {
-  const [expanded,setExpanded]=useState(false);
-  const stocks=result.ranked_universe ?? [];
-  const matches=new Set(result.rows.map(row=>row.ticker));
-  return <section className={`surface ${c.history}`} aria-labelledby="shortlist-heading">
-    <div className={s.resultHead}>
-      <div><h2 id="shortlist-heading">Top Combined-score shortlist</h2>
-        <p>{stocks.length} selected from {result.ranking_available} scored stocks · {result.ranking_asof} · before crossover filters</p></div>
-      <Button type="button" variant="ghost" aria-expanded={expanded} aria-controls="ranked-shortlist"
-        onClick={()=>setExpanded(open=>!open)}>
-        <ChevronDown size={16} className={expanded?c.chevronUp:undefined}/>{expanded?"Collapse shortlist":"Expand shortlist"}
-      </Button>
-    </div>
-    <div id="ranked-shortlist" hidden={!expanded} className={c.shortlistScroll} role="region" aria-labelledby="shortlist-heading" tabIndex={0}>
-      <table aria-labelledby="shortlist-heading">
-        <thead><tr>{["Rank","Company","Combined score","Recent EMA cross","Recent MACD cross","Crossed this session","Result"].map(title=><th scope="col" key={title}>{title}</th>)}</tr></thead>
-        <tbody>{stocks.map(stock=><tr key={stock.ticker}>
-          <td>{stock.combined_rank}</td>
-          <td><StockIdentity ticker={stock.ticker}/><small className={c.company}>{stock.company_name}</small></td>
-          <td>{num(stock.combined_score)}</td><td>{stock.ema_crossover_date??"—"}</td><td>{stock.macd_crossover_date??"—"}</td>
-          <td>{stock.crossed_today?.join(" + ")||"—"}</td><td>{matches.has(stock.ticker)?"Matched":"No signal"}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>
-  </section>;
 }
 
 export function Strategies() {
@@ -196,6 +162,22 @@ function SignalResults({user,busy,selected,batchRevision,displayed,source,recipi
   const [signal,setSignal]=useState("all");
   const selection=useSignalSelection();
   const direction=displayed?.direction??"buy";
+  const histogram=displayed?.signal_mode==="histogram_turn";
+  const rsiCrossover=displayed?.signal_mode==="rsi_crossover";
+  const resultColumns:ColumnDef<SignalRow>[]=rsiCrossover?[
+    ...columns.slice(0,2),
+    {id:"rsiAverage",header:"RSI SMA (14)",cell:({row})=>row.original.rsi_average?.toFixed(2)??"—"},
+    {id:"previousRsi",header:"Previous RSI",cell:({row})=>row.original.previous_rsi?.toFixed(2)??"—"},
+    {id:"rsi",header:"Latest RSI",cell:({row})=>row.original.rsi?.toFixed(2)??"—"},
+  ]:histogram?[
+    ...columns.slice(0,2),
+    {id:"histogramPrevious",header:"Previous histogram",cell:({row})=>row.original.histogram_previous?.toFixed(4)??"—"},
+    {id:"histogram",header:"Latest histogram",cell:({row})=>row.original.histogram?.toFixed(4)??"—"},
+  ]:displayed?.min_histogram_pct!=null?[
+    ...columns.slice(0,2),
+    {accessorKey:"histogram_pct",header:"MACD histogram · % of close",cell:({row})=>row.original.histogram_pct==null?"—":`${row.original.histogram_pct.toFixed(3)}%`},
+    ...columns.slice(2),
+  ]:columns;
   const selectable=!!(selected&&batchRevision&&displayed?.asof);
   const rows=useMemo(()=>(displayed?.rows??[]).filter(row=>
     (signal==="all"||row.signal===signal)&&`${row.ticker} ${row.company_name??""}`.toLowerCase().includes(search.toLowerCase().trim())
@@ -205,19 +187,19 @@ function SignalResults({user,busy,selected,batchRevision,displayed,source,recipi
   const allChecked=rows.length>0&&visibleCount===rows.length;
   const hiddenCount=picked.length-visibleCount;
   return <div className="surface">
-          <div className={s.resultHead}><div><h2>Crossover signals</h2><p>{source||(displayed?"Default settings preview · not saved · preview again after editing":"Preview or save your settings to see matching companies.")}</p></div>
-            <div className={s.resultTools}><label className="field">Find company<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ticker"/></label><label className="field">Signal<select value={signal} onChange={e=>setSignal(e.target.value)}><option value="all">All signals</option><option value={direction}>{label(direction)}</option><option value={`extreme_${direction}`}>Extreme {label(direction)}</option></select></label>
+          <div className={s.resultHead}><div><h2>{rsiCrossover?"RSI crossover signals":histogram?"MACD histogram signals":"Crossover signals"}</h2><p>{source||(displayed?"Default settings preview · not saved · preview again after editing":"Preview or save your settings to see matching companies.")}</p></div>
+            <div className={s.resultTools}>{displayed?.min_histogram_pct!=null&&<span>Histogram {direction==="sell" ? `≤ −${displayed.min_histogram_pct}` : `≥ ${displayed.min_histogram_pct}`}% of close</span>}<label className="field">Find company<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ticker"/></label><label className="field">Signal<select value={signal} onChange={e=>setSignal(e.target.value)}><option value="all">All signals</option><option value={direction}>{label(direction)}</option>{!histogram&&!rsiCrossover&&<option value={`extreme_${direction}`}>Extreme {label(direction)}</option>}</select></label>
               {selectable&&<><span aria-live="polite">{picked.length} selected{hiddenCount>0?` (${hiddenCount} outside filter)`:""}</span>
               {picked.length>0&&<Button variant="ghost" onClick={selection.clear}>Clear selection</Button>}</>}
               <ResultActions user={user} disabled={busy} defaultRecipient={recipient}
                 selection={selected&&batchRevision&&displayed?.asof?{strategyId:selected,revision:batchRevision,rows:picked.map(row=>({ticker:row.ticker,asof:displayed.asof!}))}:null}/>
             </div>
           </div>
-          {displayed?<DataTable scrollClassName={c.shortlistScroll} columns={displayed.ranked_universe?[...columns.slice(0,2),...rankingColumns,...columns.slice(2)]:columns} data={rows} selection={selectable?{
+          {displayed?<DataTable scrollClassName={c.shortlistScroll} columns={resultColumns} data={rows} selection={selectable?{
             header:<SelectAll label="Select all matches" checked={allChecked} mixed={visibleCount>0&&!allChecked} disabled={busy} onChange={checked=>selection.toggle(rows.map(row=>row.ticker),checked)}/>,
             cell:row=><input type="checkbox" aria-label={`Select ${row.ticker}`} disabled={busy} checked={selection.keys.has(row.ticker)}
               onChange={event=>selection.toggle([row.ticker],event.target.checked)}/>,
-          }:undefined} label="Strategy crossover signals" empty="No companies match the crossover windows and filters."/>:<State>Save a strategy to retain daily signals, or preview the form inputs.</State>}
+          }:undefined} label={rsiCrossover?"RSI crossover signals":histogram?"MACD histogram signals":"Strategy crossover signals"} empty={rsiCrossover?"No stocks crossed their RSI signal line in this direction this session.":histogram?"No companies match the histogram rule for this session.":"No companies match the crossover windows and filters."}/>:<State>Save a strategy to retain daily signals, or preview the form inputs.</State>}
         </div>;
 }
 
@@ -253,6 +235,7 @@ function DailyAlertEditor({initial, busy, save}:{initial:string[]; busy:boolean;
 
 function StrategyWorkspace({user}:{user:string}) {
   const client=useQueryClient();
+  const [rsiSelected,setRsiSelected]=useState<"buy"|"sell"|null>(null);
   const [selection,setSelected]=useState<string|null>(null);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const settingsForm=useRef<HTMLFormElement>(null);
@@ -265,23 +248,25 @@ function StrategyWorkspace({user}:{user:string}) {
   const [batchRevision,setBatchRevision]=useState<string|null>(null);
   const [source,setSource]=useState("");
   const [message,setMessage]=useState("");
-  const strategies=useQuery({queryKey:["strategies",user],queryFn:({signal})=>api<{strategies:Strategy[];email_recipient:string;email_ready:boolean}>("/strategies",{signal}),select: response => ({
-    ...response,
-    strategies: response.strategies.filter(row =>
-      row.name === "Crossover Buy Signal" || row.name === "Crossover Sell Signal"),
-  })});
+  const strategies=useQuery({queryKey:["strategies",user],queryFn:({signal})=>api<{strategies:Strategy[];email_recipient:string;email_ready:boolean}>("/strategies",{signal})});
   const defaultBuy=strategies.data?.strategies.find(row=>row.name==="Crossover Buy Signal");
-  const selected=selection??defaultBuy?.id??"";
+  const selected=rsiSelected?"":selection??defaultBuy?.id??"";
   const savedStrategy=strategies.data?.strategies.find(row=>row.id===selected);
+  const histogramSide = savedStrategy?.name === histogramStrategyNames.buy ? "buy"
+    : savedStrategy?.name === histogramStrategyNames.sell ? "sell" : null;
+  const crossoverStrategies = strategies.data?.strategies.filter(row=>
+    !row.is_custom&&row.name!==histogramStrategyNames.buy&&row.name!==histogramStrategyNames.sell)??[];
   const draft=editedDraft??(savedStrategy?strategyDraft(savedStrategy):newStrategy());
   const options=useQuery({queryKey:["strategy-options",user],queryFn:({signal})=>api<StrategyResult>("/strategies/preview",{method:"POST",signal,body:JSON.stringify(strategyBody(newStrategy()).config)})});
   const history=useQuery({queryKey:["strategy-history",user,selected],enabled:!!selected,
     queryFn:({signal})=>api<StrategyHistory[]>(`/strategies/${selected}/history`,{signal})});
   const latestScan=useQuery({
-    queryKey:["strategy-latest",user,selected,savedStrategy?.revision],
-    enabled:!!savedStrategy && result===null,
+    queryKey:["strategy-latest",user,selected,savedStrategy?.revision,rsiSelected],
+    enabled:!!(savedStrategy||rsiSelected) && result===null,
     queryFn:({signal})=>api<StrategyResult>("/strategies/preview",{
-      method:"POST", signal, body:JSON.stringify(savedStrategy!.config),
+      method:"POST", signal, body:JSON.stringify(rsiSelected?{
+        ...strategyBody(newStrategy()).config, signal_mode:"rsi_crossover", direction:rsiSelected,
+      }:savedStrategy!.config),
     }),
     refetchInterval:60_000,
   });
@@ -339,9 +324,27 @@ function StrategyWorkspace({user}:{user:string}) {
         row.id===selected ? {...row,email_enabled:saved.email_enabled,daily_email_recipients:saved.recipients} : row)}));
     },
   });
-  const busy=rangeRun.isPending||preview.isPending||save.isPending||run.isPending||load.isPending||dailyRecipients.isPending;
+  const createHistogram=useMutation({
+    mutationFn:(direction:Direction)=>api<Strategy>(`/strategies/histogram-${direction}`,{method:"POST"}),
+    onSuccess:saved=>{
+      choose(saved.id);
+      setDraft(strategyDraft(saved));
+      setSettingsOpen(true);
+      client.setQueryData<typeof strategies.data>(["strategies",user],data=>data&&({...data,
+        strategies:[...data.strategies.filter(row=>row.id!==saved.id),saved]}));
+      refresh();
+    },onError:busyError,
+  });
+  const busy=rangeRun.isPending||preview.isPending||save.isPending||run.isPending||load.isPending||dailyRecipients.isPending||createHistogram.isPending;
   const set=(patch:Partial<StrategyDraft>)=>{setDraft(current=>({...current??draft,...patch}));setMessage("");};
-  function choose(id:string){setHistoryRange(null);setRangeErrors([]);setSelected(id);const saved=strategies.data?.strategies.find(s=>s.id===id);setDraft(saved?strategyDraft(saved):newStrategy());setResult(null);setBatchRevision(null);setSource("");setMessage("");}
+  function choose(id:string){setRsiSelected(null);setHistoryRange(null);setRangeErrors([]);setSelected(id);const saved=strategies.data?.strategies.find(s=>s.id===id);setDraft(saved?strategyDraft(saved):newStrategy());setResult(null);setBatchRevision(null);setSource("");setMessage("");}
+  const canChooseHistogram = (direction:Direction) => strategies.data?.strategies.some(row=>
+    row.name===histogramStrategyNames[direction] || row.name===`Crossover ${label(direction)} Signal`);
+  function chooseHistogram(direction:Direction){
+    const existing=strategies.data?.strategies.find(row=>row.name===histogramStrategyNames[direction]);
+    if(existing){choose(existing.id);setSettingsOpen(true);}
+    else {setMessage("");createHistogram.mutate(direction);}
+  }
   function submit(e:FormEvent){e.preventDefault();if(draft.screen.ema_fast>=draft.screen.ema_slow||draft.screen.macd_fast>=draft.screen.macd_slow){setMessage("Each fast period must be shorter than its slow period.");return;}save.mutate();}
   const recipient=savedStrategy?.email_recipient||strategies.data?.email_recipient||"";
   const displayed=result??latestScan.data??null;
@@ -350,17 +353,35 @@ function StrategyWorkspace({user}:{user:string}) {
     <section className={`surface ${c.savedStrategies}`} aria-labelledby="saved-strategies-heading">
       <div className={c.savedStrategiesHead}>
         <div><h2 id="saved-strategies-heading">Nifty 500 crossover strategies</h2>
-          <p>Choose Buy or Sell to view matching stocks and crossover dates.</p></div>
+          <p>Nifty 500 technical signals use candle history and Angel One quotes. The latest scan checks for updates every minute during trading.</p></div>
         {selected && <StrategyInfo draft={draft} indexName="Nifty 500"/>}
       </div>
       {sharedReadOnly && <p className={c.emptyStrategies}>Shared strategy · view saved signals or preview a date.</p>}
       {strategies.data?.strategies.length ? <div className={c.savedStrategyLinks} aria-label="Choose a saved strategy">
-        {strategies.data.strategies.map(row=><Button key={row.id} type="button" variant={selected===row.id?"primary":"secondary"}
+        {crossoverStrategies.map(row=><Button key={row.id} type="button" variant={selected===row.id?"primary":"secondary"}
           aria-pressed={selected===row.id} disabled={busy} onClick={()=>choose(row.id)}>
           {row.name}{row.enabled?'':' · paused'}
         </Button>)}
-      </div> : !strategies.isPending && !strategies.isError ? <p className={c.emptyStrategies}>No Nifty 500 strategies are available.</p> : null}
+        {(canChooseHistogram("buy")||canChooseHistogram("sell"))&&<Button type="button"
+          variant={histogramSide?"primary":"secondary"} aria-pressed={!!histogramSide} disabled={busy}
+          onClick={()=>chooseHistogram(histogramSide??(canChooseHistogram("buy")?"buy":"sell"))}>
+          {createHistogram.isPending?"Creating…":"Crossover Buy/Sell + Histogram"}</Button>}
+      </div> : !strategies.isPending && !strategies.isError ? <p className={c.emptyStrategies}>No saved Nifty 500 crossover strategies are available.</p> : null}
+      {histogramSide&&<div className={c.savedStrategyLinks}><label className="field">Histogram strategy direction
+        <select value={histogramSide} disabled={busy} onChange={event=>chooseHistogram(event.target.value as Direction)}>
+          <option value="buy" disabled={!canChooseHistogram("buy")}>Buy</option>
+          <option value="sell" disabled={!canChooseHistogram("sell")}>Sell</option>
+        </select></label></div>}
+      <div className={c.savedStrategyLinks}>{(["buy","sell"] as const).map(side=><Button key={side} type="button" disabled={busy}
+        variant={rsiSelected===side?"primary":"secondary"} aria-pressed={rsiSelected===side}
+        onClick={()=>{choose("");setRsiSelected(side);setSettingsOpen(false);}}>RSI Crossover {label(side)}</Button>)}</div>
+      {rsiSelected&&<p className={c.emptyStrategies}>Stocks whose RSI (14) crossed {rsiSelected==="buy"?"above":"below"} its 14-session simple moving average on the scan date.</p>}
     </section>
+    {!!strategies.data?.strategies.some(row=>row.is_custom) &&
+      <section className={`surface ${c.savedStrategies}`}><h2>Custom screener strategies</h2>
+        <div className={c.savedStrategyLinks}>{strategies.data.strategies.filter(row=>row.is_custom).map(row=>
+          <Link key={row.id} href={`/strategies/builder?strategy=${row.id}`}>{row.name}</Link>)}</div>
+      </section>}
     <details hidden className={`surface ${c.fold}`}><summary>Strategy and scan dates</summary><div className={c.top}>
       <div className={c.toolbarHead}>
       <form className={c.dateScan} onSubmit={e=>{
@@ -396,18 +417,28 @@ function StrategyWorkspace({user}:{user:string}) {
         <fieldset><legend>Crossover windows</legend>
           <label className="field">Signal rule<select value={draft.signal_mode} onChange={e=>set({signal_mode:e.target.value as StrategyDraft['signal_mode']})}><option value="either">Either crossover; combine for Extreme {label(draft.direction)}</option><option value="both_with_today">Both crossovers, at least one this session</option></select></label>
           {period('ema_lookback',`EMA ${label(draft.direction)} · recent sessions`)}{period('macd_lookback',`MACD ${label(draft.direction)} · recent sessions`)}
+          {histogramSide&&<label className="field">Minimum MACD histogram (% of close)
+            <input type="number" required min={0.001} max={100} step="any"
+              value={draft.min_histogram_pct!=null&&Number.isFinite(draft.min_histogram_pct)?draft.min_histogram_pct:""}
+              onChange={event=>set({min_histogram_pct:event.target.valueAsNumber})}/>
+            <small>The latest {histogramSide==="sell"?"negative":"positive"} MACD histogram must reach this size as a percentage of the closing price.</small>
+          </label>}
           <label className={c.check}><input type="checkbox" checked={draft.require_above} onChange={e=>set({require_above:e.target.checked})}/>Require indicators to remain {draft.direction==="sell"?"below":"above"} today</label>
         </fieldset>
         <div className={c.actions}><Button type="submit" disabled={!selected||busy||sharedReadOnly}>{save.isPending?"Saving…":"Save strategy and scan"}</Button><Button type="button" variant="secondary" disabled={busy} onClick={e=>{if(e.currentTarget.form?.reportValidity())preview.mutate(null);}}>Preview</Button></div>
       </form>
       <section className={`${s.results} ${settingsOpen?"":c.fullWidth}`} aria-label="Strategy results" aria-busy={busy}>
         {message&&<p className={c.message} role="status">{message}</p>}
-        {!result && selected && latestScan.isFetching && <p role="status">Checking the latest price session…</p>}
+        {!result && (selected||rsiSelected) && latestScan.isFetching && <p role="status" className={c.scanStatus}>
+          <LoaderCircle className={c.scanSpinner} size={16} aria-hidden="true"/>
+          Checking the latest price session…
+        </p>}
         {!result && latestScan.isError && <State error>{latestScan.error.message}</State>}
         {busy&&<p role="status">{save.isPending?"Saving strategy and recent history…":"Working…"}</p>}
+        {displayed?.quote_warning && <p role="status">{displayed.quote_warning}</p>}
         <SignalResults key={JSON.stringify([selected,batchRevision,displayed?.asof])}
-          user={user} busy={busy} selected={selected} batchRevision={sharedReadOnly?null:batchRevision} displayed={displayed} source={displayed?.provisional ? `Validated Angel One capture · ${displayed.asof} · provisional signals` : source || (latestScan.data ? `Latest price session · ${latestScan.data.asof}` : "")} recipient={recipient}/>
-        {displayed?.ranked_universe&&<RankedShortlist result={displayed}/>}
+          user={user} busy={busy} selected={selected} batchRevision={sharedReadOnly?null:batchRevision} displayed={displayed} source={displayed?.provisional ? `Angel One · ${displayed.captured_at ? new Date(displayed.captured_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST" : displayed.asof} · provisional signals` : source || (latestScan.data ? `Latest price session · ${latestScan.data.asof}` : "")} recipient={recipient}/>
+
         {rangeErrors.length>0&&<details><summary>Unavailable sessions ({rangeErrors.length})</summary><ul>{rangeErrors.map(error=><li key={error}>{error}</li>)}</ul></details>}
         {savedStrategy&&<CrossoverHistory key={JSON.stringify([savedStrategy.id,savedStrategy.revision,historyRange])} busy={busy} user={user} strategy={savedStrategy} range={historyRange} clearRange={()=>setHistoryRange(null)} recipient={recipient}/>}
         <details className={`surface ${c.fold}`}><summary>Saved session history</summary><div className={s.resultHead}><div><p>Recent sessions are retained for later review. Each rule version has its own history.</p></div></div>

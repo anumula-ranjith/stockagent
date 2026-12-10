@@ -28,7 +28,7 @@ Schedule toggles affect future submissions, not work already queued.
 
 With `MARKET_PRICE_PROVIDER=angel_one`, a separate Windows task,
 
-`QUANTORA Angel One Market Data`, starts the price capture at **15:16 IST**.
+`QUANTORA Angel One Market Data`, starts the price capture at **16:00 IST**.
 
 The morning and evening pipelines consume that day's stored capture and continue
 
@@ -48,7 +48,7 @@ requests wake-up and retries failures every two minutes within the live window.
 
 The runner checks the configured NSE session calendar and skips starts outside
 
-15:16–15:30 IST. A machine offline throughout this window misses that capture.
+16:00–16:30 IST. A machine offline throughout this window misses that capture.
 
 On hosts where Windows restricts background logon registration, the installer
 
@@ -285,7 +285,7 @@ candles for the completed session. It does not pretend to reconstruct a missed
 15:16 tick: recovered bars have no invented exchange trade timestamp. Existing
 verified adjusted closes are retained only when the raw close agrees. A complete
 recovery is checkpointed as angel-eod-YYYY-MM-DD and reused on subsequent runs.
-The 15:16 IST capture reads the private project `.env` on each run. For automatic
+The 16:00 IST capture reads the private project `.env` on each run. For automatic
 login, save the Base32 setup key shown below the Angel One SmartAPI enrollment QR
 code as `ANGEL_ONE_TOTP_SECRET` and use the default automatic authentication mode.
 With manual-code login, the capture uses the active broker session from Redis.

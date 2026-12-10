@@ -116,11 +116,28 @@ async def provisional_quote(ticker: str, user: CurrentUser, session: Session):
     ticker = await known_ticker(session, ticker)
     from stock_agents.api.provisional import visible_snapshot
     capture = await run_in_threadpool(visible_snapshot)
+    from stock_agents.storage.publication import scope
+    if scope.get():
+        from sqlalchemy import text
+        # Retrieve just this stock from the verified strategy batch. A published
+        # final session supersedes provisional candles from either capture.
+        row = (await session.execute(text("""
+            SELECT f.trade_date, f.captured_at, f.payload -> CAST(:ticker AS text) AS quote
+            FROM public.strategy_quote_feed f
+            JOIN public.market_publication p ON p.id=1
+            JOIN public.market_releases r ON r.schema_name=p.schema_name
+            WHERE f.id=1 AND f.trade_date > r.trade_date
+              AND jsonb_exists(f.payload, :ticker)
+        """), {"ticker": ticker})).mappings().first()
+        if row and (not capture or ticker not in capture["payload"] or
+                    (row["trade_date"], row["captured_at"]) >= (capture["trade_date"], capture["captured_at"])):
+            return {**row["quote"], "trade_date": row["trade_date"], "captured_at": row["captured_at"],
+                    "revision": "strategy-" + row["captured_at"].isoformat(),
+                    "provisional": True, "source": "angel_one"}
     if not capture or ticker not in capture['payload']:
         return None
-    quote = capture['payload'][ticker]
     return {**{k: capture[k] for k in ('revision', 'trade_date', 'captured_at')},
-            **quote, 'provisional': True, 'source': 'angel_one'}
+            **capture['payload'][ticker], 'provisional': True, 'source': 'angel_one'}
 
 
 @router.get("/stock/{ticker}/{section}")

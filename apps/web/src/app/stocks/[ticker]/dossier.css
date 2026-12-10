@@ -118,7 +118,7 @@ body:has(.dossier) .topbar-inner {min-height:62px}
 .dossier .priceTitle .tabs {margin-left:auto}
 .dossier .sourceChoice {padding:4px 22px;text-align:right}
 .dossier .sourceChoice select {color:var(--ink-2);border:0;font-size:12px;background:transparent}
-.dossier #prices .indicator-chart {height:clamp(420px,55vh,620px)}
+.dossier #prices .indicator-chart:not([data-rsi-visible="true"]) {height:clamp(420px,55vh,620px)}
 .dossier .indicator-legend button {border-radius:99px;background:var(--panel);color:var(--ink-2);border:1px solid var(--line);padding:4px 9px}
 .dossier .candleNotice {background:var(--warn-bg);color:var(--warn);border-radius:10px;margin:0 10px 12px;padding:8px 12px;font-size:12.5px}
 .dossier .scoreRing {width:132px;height:132px}

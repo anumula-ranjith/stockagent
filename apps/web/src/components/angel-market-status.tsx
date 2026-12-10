@@ -35,7 +35,7 @@ export function AngelMarketStatus({user}: {user: string}) {
       <strong>{update ? timestamp(update.completed_at) : "No successful update recorded"}</strong>
       {update && <small>{update.method} · Trading session {dateLabel(update.trade_date)}</small>}
     </div>
-    <div><span>3:16 p.m. IST · Angel One price and volume</span>
+    <div><span>4:00 p.m. IST · Angel One price and volume</span>
       <strong className={data.scheduled_status === "complete" ? styles.up : undefined}>{captureLabels[data.scheduled_status]}</strong>
       <small>{data.scheduled_ended_at ? timestamp(data.scheduled_ended_at) : dateLabel(data.scheduled_date)}</small>
     </div>

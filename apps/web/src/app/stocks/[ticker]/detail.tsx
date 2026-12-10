@@ -58,8 +58,8 @@ export function StockDetail({ ticker, periods: inputs, rules, settings, asof, sc
   const chartBars = useMemo(() => {
     const q = provisional.data;
     if (!storedBars || !q || ![q.open, q.high, q.low, q.price].every(n => typeof n === "number" && Number.isFinite(n) && n > 0)
-        || storedBars.some(bar => bar.date >= q.trade_date)) return storedBars;
-    return [...storedBars, {date: q.trade_date, open: q.open, high: q.high, low: q.low,
+        || storedBars.some(bar => bar.date > q.trade_date)) return storedBars;
+    return [...storedBars.filter(bar => bar.date !== q.trade_date), {date: q.trade_date, open: q.open, high: q.high, low: q.low,
       close: q.price, volume: q.volume, source: "angel_one_provisional"}];
   }, [storedBars, provisional.data]);
   const history = useQuery({

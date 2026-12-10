@@ -10,7 +10,7 @@ from sqlalchemy import text
 from stock_agents.common.mail import MailDeliveryError, deliver_message
 from stock_agents.jobs.queue import sync_engine
 
-RECIPIENTS = ("ranjith.a@goldenhillsindia.com", "suresh@goldenhillsindia.com")
+RECIPIENTS = ("ranjith.a@goldenhillsindia.com",)
 
 
 def archive_report(engine, day, subject, plain, html):
@@ -22,6 +22,8 @@ def archive_report(engine, day, subject, plain, html):
 
 
 def dispatch(engine, day, recipient, *, retry_only=False):
+    if recipient not in RECIPIENTS:
+        return "ineligible"
     params = {"day": day, "recipient": recipient}
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:recipient))"), params)

@@ -16,11 +16,15 @@ import { Button } from "./ui/button";
 const ClerkSignOut = dynamic(() => import("./clerk-sign-out"), { ssr: false });
 const links = [
   ["/", "Home"], ["/dashboard", "Dashboard"], ["/stocks", "Stocks"],
-  ["/strategies", "Strategies"], ["/portfolio", "Portfolio"], ["/watchlist", "Watchlist"], ["/news", "News"],
+  ["/strategies", "Strategies"], ["/strategies/builder", "Strategy Builder"],
+  ["/portfolio", "Portfolio"], ["/watchlist", "Watchlist"], ["/news", "News"],
 ] as const;
 
 export function Header() {
   const pathname = usePathname();
+  const activeHref = links.find(([href]) => href === pathname)?.[0]
+    ?? links.filter(([href]) => href !== "/" && pathname.startsWith(href + "/"))
+      .sort(([a], [b]) => b.length - a.length)[0]?.[0];
   const session = useSession();
   const client = useQueryClient();
   function warmPage(href: string) {
@@ -57,7 +61,7 @@ export function Header() {
       <nav className={menu ? "main-nav is-open" : "main-nav"} aria-label="Main navigation">
         {links.map(([href, label]) => <Link key={href} href={href} onMouseEnter={() => warmPage(href)} onFocus={() => warmPage(href)}
           onClick={() => {warmPage(href); setMenu(false);}}
-          aria-current={pathname === href || (href !== "/" && pathname.startsWith(href + "/")) ? "page" : undefined}>
+          aria-current={activeHref === href ? "page" : undefined}>
           {label}
         </Link>)}
       </nav>

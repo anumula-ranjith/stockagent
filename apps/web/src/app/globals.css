@@ -403,6 +403,7 @@ td a:hover { color:var(--accent); }
 .chart-pad { padding:14px 20px 14px 10px; }
 .chart-area { width:100%; height:320px; }
 .indicator-chart { height:480px; }
+.indicator-chart[data-rsi-visible="true"] { height:clamp(610px, 78vh, 810px); }
 .indicator-chart-wrap { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
 .daily-bar-readout {
   display:flex; align-items:baseline; gap:12px; overflow-x:auto; white-space:nowrap;

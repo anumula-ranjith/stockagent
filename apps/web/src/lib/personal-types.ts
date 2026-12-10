@@ -1,5 +1,5 @@
 export type PortfolioRow = {id:string;name:string;created_at:string;entry_count:number};
-export type Holding = {ticker:string;quantity:number;cost_basis:number;average_cost:number;close:number|null;
+export type Holding = {stop_loss?:number|null;target?:number|null;ticker:string;quantity:number;cost_basis:number;average_cost:number;close:number|null;
   price_date:string|null;market_value:number|null;unrealized_pnl:number|null;weight_pct:number|null};
 export type Entry = {id:string;kind:"deposit"|"withdrawal"|"buy"|"sell";trade_date:string;ticker:string|null;
   quantity:number|null;price:number|null;fees:number;amount:number|null;note:string|null};

@@ -11,12 +11,12 @@ from stock_agents.jobs import pipeline_stages
 
 
 @pytest.mark.parametrize(("at", "due"), [
-    ("2026-11-20T09:45:59", False),
-    ("2026-11-20T09:46:00", True),
-    ("2026-11-20T09:59:59", True),
-    ("2026-11-20T10:00:00", False),
-    ("2026-11-21T09:46:00", False),  # Saturday
-    ("2026-11-24T09:46:00", False),  # NSE holiday
+    ("2026-11-20T10:29:59", False),
+    ("2026-11-20T10:30:00", True),
+    ("2026-11-20T10:59:59", True),
+    ("2026-11-20T11:00:00", False),
+    ("2026-11-21T10:30:00", False),  # Saturday
+    ("2026-11-24T10:30:00", False),  # NSE holiday
 ])
 def test_market_window_uses_exchange_session_and_india_time(at, due):
     assert runner.in_capture_window(datetime.fromisoformat(at).replace(tzinfo=UTC)) == due
@@ -40,7 +40,7 @@ def test_screen_distinguishes_manual_updates_from_scheduled_attempts(auth_databa
     assert report.last_update.method == "Manual capture"
     assert report.last_update.completed_at == ended.replace(tzinfo=UTC)
     with auth_database.begin() as conn:
-        conn.execute(insert_run, dict(id=f"angel-market-{day}", status="failed", ended=ended, rows=0))
+        conn.execute(insert_run, dict(id=f"angel-market-{day}", status="failed", ended=ended.replace(hour=10, minute=31), rows=0))
     report = screener.screen_market_status(None)
     assert report.scheduled_status == "failed"
     assert report.last_update.method == "Manual capture"
@@ -83,8 +83,8 @@ def test_capture_retries_partial_then_reuses_complete_snapshot(auth_database, mo
     monkeypatch.setattr(pipeline_stages, "sync_engine", lambda: auth_database)
     redis = Mock()
     monkeypatch.setattr(runner, "_redis", lambda _: redis)
-    at = datetime(2026, 11, 20, 9, 46, tzinfo=UTC)
-    capture = Mock(side_effect=[{"status": state, "written": 1, "trade_date": str(at.date())}
+    at = datetime(2026, 11, 20, 10, 30, tzinfo=UTC)
+    capture = Mock(side_effect=[{"status": state, "written": 1, "provisional_published": state == "ok", "trade_date": str(at.date())}
                                 for state in ("partial", "ok")])
     monkeypatch.setattr(angel_prices, "refresh_angel_prices", capture)
     assert runner.run_capture(at)["status"] == "partial"

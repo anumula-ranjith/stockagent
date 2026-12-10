@@ -10,7 +10,7 @@ import { TickerPicker } from "@/components/ticker-picker";
 import { useSession } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import { csvDownload, inr, signed, type PortfolioDetail, type PortfolioRow } from "@/lib/personal-types";
+import { csvDownload, inr, signed, type Holding, type PortfolioDetail, type PortfolioRow } from "@/lib/personal-types";
 import s from "./workspace.module.css";
 import { AngelOnePanel } from "./angel-one";
 import { StrategyCandidates } from "./strategy-candidates";
@@ -94,13 +94,7 @@ export function PortfolioWorkspace() {
         </div>
         {rename.isError&&<p className={s.error} role="alert">{rename.error.message}</p>}
         {report.unpriced_count>0 && <p className={s.warning} role="status">{report.unpriced_count} holding(s) have no stored close. Equity and P&amp;L exclude their market value.</p>}
-        <section className="surface"><div className="surface-top"><h2 className="section-title">Holdings</h2><span className="subtle">Latest stored closes, not live quotes</span></div>
-          <div className="table-scroll"><table><thead><tr><th>Stock</th><th>Quantity</th><th>Avg cost</th><th>Last close</th><th>Price date</th><th>Market value</th><th>Unrealized P&amp;L</th><th>Weight</th></tr></thead>
-            <tbody>{report.holdings.map(row=><tr key={row.ticker}><td><StockTicker ticker={row.ticker}/></td>
-              <td>{row.quantity.toLocaleString("en-IN")}</td><td>{inr.format(row.average_cost)}</td><td>{amount(row.close)}</td><td>{row.price_date??"—"}</td>
-              <td>{amount(row.market_value)}</td><td className={(row.unrealized_pnl??0)>=0?s.up:s.down}>{row.unrealized_pnl==null?"—":signed(row.unrealized_pnl)}</td>
-              <td>{row.weight_pct==null?"—":<span className={s.weight}><i style={{width:pct(row.weight_pct)}}/>{pct(row.weight_pct)}</span>}</td></tr>)}</tbody></table>
-            {!report.holdings.length && <State>No open holdings. Add cash, then record a buy.</State>}</div></section>
+        <Holdings key={report.id} report={report}/>
         <StrategyCandidates portfolio={selected} user={session.data.id} review={(value,direction)=>{setKind(direction);setTicker(value);document.getElementById('portfolio-record-activity')?.scrollIntoView({behavior:'smooth'});}}/>
         <section className="surface" id="portfolio-record-activity"><div className="surface-top"><h2 className="section-title">Record activity</h2><span className="subtle">Buys require cash; sells require owned shares.</span></div>
           <form className={s.entryForm} onSubmit={submitTrade}>
@@ -131,4 +125,100 @@ export function PortfolioWorkspace() {
       <p className={s.hint}>Manual trades use end-of-day local prices. Angel One holdings remain a separate read-only snapshot.</p>
     </div>
   </div>;
+}
+
+function levelStatus(row: Holding) {
+  if (row.stop_loss == null && row.target == null) return "No levels";
+  if (row.close == null) return "Awaiting price";
+  if (row.stop_loss != null && row.close <= row.stop_loss) return "Stop-loss reached";
+  if (row.target != null && row.close >= row.target) return "Target reached";
+  return "Monitoring";
+}
+
+function HoldingLevelEditor({portfolio, row}: {portfolio:string; row:Holding}) {
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState("");
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: (levels:{stop_loss:number|null; target:number|null}) =>
+      api(`/portfolios/${portfolio}/levels`, {method:"POST",body:JSON.stringify({ticker:row.ticker,...levels})}),
+    onSuccess: async () => {
+      await client.invalidateQueries({queryKey:["portfolio-detail",portfolio]});
+      setEditing(false);
+    },
+  });
+  function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const stop = data.get("stop") ? Number(data.get("stop")) : null;
+    const target = data.get("target") ? Number(data.get("target")) : null;
+    if (stop !== null && target !== null && target <= stop) {
+      setError("Enter a target above the stop-loss."); return;
+    }
+    setError(""); save.mutate({stop_loss:stop,target});
+  }
+  if (!editing) return <Button variant="secondary" aria-label={`Edit price levels for ${row.ticker}`} onClick={()=>{save.reset();setError("");setEditing(true);}}>Edit levels</Button>;
+  return <form onSubmit={submit} aria-label={`Price levels for ${row.ticker}`}>
+    <label className="field">Stop-loss (₹)<input name="stop" type="number" min="0.0001" max="1000000000" step="any" defaultValue={row.stop_loss ?? ""}/></label>
+    <label className="field">Target (₹)<input name="target" type="number" min="0.0001" max="1000000000" step="any" defaultValue={row.target ?? ""}/></label>
+    <small>Leave a level blank to clear it.</small>
+    <div className={s.actions}><Button type="submit" disabled={save.isPending}>{save.isPending?"Saving…":"Save"}</Button>
+      <Button type="button" variant="secondary" disabled={save.isPending} onClick={()=>setEditing(false)}>Cancel</Button></div>
+    {(error || save.error) && <span role="alert">{error || save.error?.message}</span>}
+  </form>;
+}
+
+function Holdings({report}: {report: PortfolioDetail}) {
+  const [ticker, setTicker] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [side, setSide] = useState("");
+  const [performance, setPerformance] = useState("");
+  const [level, setLevel] = useState("");
+  const invalidRange = Boolean(from && to && from > to);
+  const latestTrade = new Map<string, string>();
+  for (const entry of report.entries) {
+    if (!entry.ticker || (entry.kind !== "buy" && entry.kind !== "sell")) continue;
+    if ((side && entry.kind !== side) || (from && entry.trade_date < from) || (to && entry.trade_date > to)) continue;
+    if (entry.trade_date > (latestTrade.get(entry.ticker) ?? "")) latestTrade.set(entry.ticker, entry.trade_date);
+  }
+  const search = ticker.trim().toUpperCase();
+  const rows = report.holdings.filter(row => {
+    if (invalidRange || !row.ticker.includes(search)) return false;
+    if ((from || to || side) && !latestTrade.has(row.ticker)) return false;
+    if (level && levelStatus(row) !== level) return false;
+    const pnl = row.unrealized_pnl;
+    const status = pnl == null ? "unpriced" : pnl > 0 ? "gain" : pnl < 0 ? "loss" : "flat";
+    return !performance || performance === status;
+  });
+  const shares = rows.reduce((total, row) => total + row.quantity, 0);
+  function clear() {
+    setTicker(""); setFrom(""); setTo(""); setSide(""); setPerformance(""); setLevel("");
+  }
+  return <section className="surface">
+    <div className="surface-top"><h2 className="section-title">Holdings</h2>
+      <span className="subtle" role="status">{rows.length} of {report.holdings.length} open positions · {shares.toLocaleString("en-IN",{maximumFractionDigits:6})} shares held</span>
+    </div>
+    <div className={s.entryForm} role="group" aria-label="Holdings filters">
+      <label className="field">Ticker<input type="search" placeholder="Search ticker" value={ticker} onChange={e=>setTicker(e.target.value)}/></label>
+      <label className="field">Transaction from<input type="date" value={from} max={to || undefined} onChange={e=>setFrom(e.target.value)}/></label>
+      <label className="field">Transaction through<input type="date" value={to} min={from || undefined} onChange={e=>setTo(e.target.value)}/></label>
+      <label className="field">Trade type<select value={side} onChange={e=>setSide(e.target.value)}>
+        <option value="">All trades</option><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+      <label className="field">Unrealized P&amp;L<select value={performance} onChange={e=>setPerformance(e.target.value)}>
+        <option value="">All positions</option><option value="gain">Gain</option><option value="loss">Loss</option><option value="flat">Break-even</option><option value="unpriced">Unpriced</option></select></label>
+      <label className="field">Price level<select value={level} onChange={e=>setLevel(e.target.value)}>
+        <option value="">All levels</option>{["Stop-loss reached","Target reached","Monitoring","Awaiting price","No levels"].map(value=><option key={value}>{value}</option>)}</select></label>
+      <Button type="button" variant="secondary" onClick={clear} disabled={!(ticker || from || to || side || performance || level)}>Clear filters</Button>
+      <p className={s.note}>Dates match trades in the selected period. Quantities show shares held today, valued at the latest stored close.</p>
+      {invalidRange && <p className={s.error} role="alert">Choose an end date on or after the start date.</p>}
+    </div>
+    <div className="table-scroll"><table><thead><tr><th>Stock</th><th>Latest matching trade</th><th>Quantity</th><th>Avg cost</th><th>Last close</th><th>Price date</th><th>Market value</th><th>Unrealized P&amp;L</th><th>Weight</th><th>Stop-loss</th><th>Target</th><th>Level at close</th><th>Manage levels</th></tr></thead>
+            <tbody>{rows.map(row=><tr key={row.ticker}><td><StockTicker ticker={row.ticker}/></td>
+              <td>{latestTrade.get(row.ticker) ?? "—"}</td><td>{row.quantity.toLocaleString("en-IN")}</td><td>{inr.format(row.average_cost)}</td><td>{amount(row.close)}</td><td>{row.price_date??"—"}</td>
+              <td>{amount(row.market_value)}</td><td className={(row.unrealized_pnl??0)>=0?s.up:s.down}>{row.unrealized_pnl==null?"—":signed(row.unrealized_pnl)}</td>
+              <td>{row.weight_pct==null?"—":<span className={s.weight}><i style={{width:pct(row.weight_pct)}}/>{pct(row.weight_pct)}</span>}</td>
+              <td>{amount(row.stop_loss ?? null)}</td><td>{amount(row.target ?? null)}</td><td>{levelStatus(row)}</td>
+              <td><HoldingLevelEditor portfolio={report.id} row={row}/></td></tr>)}</tbody></table>
+            {!rows.length && !invalidRange && <State>{report.holdings.length ? "No open holdings match these filters." : "No open holdings. Add cash, then record a buy."}</State>}</div></section>;
 }

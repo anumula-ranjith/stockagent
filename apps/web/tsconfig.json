@@ -111,7 +111,8 @@
     ".next-watch-fields/types/**/*.ts",
     ".next-workspace-tables/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    ".next-local-live/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

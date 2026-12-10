@@ -1,4 +1,5 @@
 "use client";
+import { RsiGuide } from "@/components/rsi-guide";
 import type { ScreenFilters } from '@/lib/screen-filters';
 import { Button } from '@/components/ui/button';
 
@@ -24,6 +25,7 @@ export function TechnicalScreenFields({screen,change,catalog}:Props) {
           onChange={e=>change({technical_rules:screen.technical_rules.map((r,i)=>i===index?{...r,value:e.target.valueAsNumber}:r)})}/></label>
         <Button type="button" variant="ghost" onClick={()=>change({technical_rules:screen.technical_rules.filter((_,i)=>i!==index)})}>Remove condition {index+1}</Button>
       </div>)}
+      {screen.technical_rules.some(rule => rule.metric === "rsi") && <RsiGuide/>}
       <Button type="button" disabled={!catalog.length||screen.technical_rules.length>=12} onClick={()=>change({technical_rules:[...screen.technical_rules,{metric:'rsi',operator:'at_least',value:50}]})}>Add indicator condition</Button>
     </fieldset>
     <fieldset><legend>EMA and MACD</legend>

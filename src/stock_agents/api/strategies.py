@@ -10,7 +10,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from stock_agents.api.auth import CurrentUser
-from stock_agents.api.screener import cached_history, chart_history, load_history
+from stock_agents.api.screener import cached_history, load_history
 from stock_agents.common.strategy_mail import selected_signals_message
 from stock_agents.common.config import load_settings
 from stock_agents.common.mail import MailDeliveryError, deliver_message
@@ -25,6 +25,8 @@ from stock_agents.engine.strategies import (
 from stock_agents.storage.warehouse import connect
 
 router = APIRouter(prefix="/strategies", tags=["strategies"])
+HISTOGRAM_STRATEGIES = {"buy": "Crossover Buy + Histogram", "sell": "Crossover Sell + Histogram"}
+BUILTIN_NAMES = {"Crossover Buy Signal", "Crossover Sell Signal", *HISTOGRAM_STRATEGIES.values()}
 
 
 class StrategyInput(BaseModel):
@@ -64,18 +66,20 @@ def owned(conn, strategy_id, user, *, lock=False):
     return row
 
 
-def shared_strategy(conn, strategy_id):
-    row = conn.execute("SELECT revision,user_id FROM strategies WHERE id=?", [str(strategy_id)]).mappings().first()
+def shared_strategy(conn, strategy_id, user):
+    row = conn.execute("SELECT revision,user_id FROM strategies WHERE id=?",
+                       [str(strategy_id)]).mappings().first()
     if row is None:
         raise HTTPException(404, "Strategy not found")
     return row
 
 
 def strategy_listing(row, user):
+    row = {**row, "is_custom": row["name"] not in BUILTIN_NAMES}
     if str(row["user_id"]) == str(user.id):
         return {**row, "can_edit": True}
-    fields = ("id", "name", "config", "enabled", "revision", "asof", "matches", "saved_at")
-    return {**{key: row[key] for key in fields}, "can_edit": False}
+    fields = ("id", "name", "is_custom", "config", "enabled", "revision", "asof", "matches", "saved_at")
+    return {**{key: row.get(key) for key in fields}, "can_edit": False}
 
 
 def validate_destination(conn, body, user):
@@ -118,7 +122,11 @@ def list_strategies(user: CurrentUser):
             FROM strategies s LEFT JOIN LATERAL (
                 SELECT * FROM strategy_batches WHERE strategy_id=s.id AND revision=s.revision
                 ORDER BY asof DESC LIMIT 1) b ON true
-            WHERE s.name IN ('Crossover Buy Signal', 'Crossover Sell Signal') ORDER BY s.name,s.id""",
+            WHERE (s.name=ANY(?) AND s.id=(
+                SELECT first_copy.id FROM strategies first_copy
+                WHERE first_copy.name=s.name ORDER BY first_copy.id LIMIT 1
+            )) OR (NOT (s.name=ANY(?)) AND s.config->>'top_combined' IS NULL)
+            ORDER BY s.name,s.id""", [sorted(BUILTIN_NAMES), sorted(BUILTIN_NAMES)],
             )
             .mappings()
             .all()
@@ -148,8 +156,13 @@ def save_daily_alert_recipients(strategy_id: UUID, body: DailyAlertRecipients, u
 
 @router.post("/preview")
 def preview(body: StrategyConfig, _user: CurrentUser, asof: date | None = None):
+    from stock_agents.api.strategy_quotes import feed_status, refresh, strategy_history
+    if body.top_combined is not None:
+        raise HTTPException(422, "Strategy scans use technical indicators across the selected universe.")
+    if asof is None:
+        refresh()
     last_completed = closed_through()
-    history, capture = chart_history(cached_history()) if asof is None or asof >= last_completed else (None, None)
+    history, capture = strategy_history(cached_history()) if asof is None or asof >= last_completed else (None, None)
     if capture and (asof is None or asof == capture["trade_date"]):
         pass  # Use the chart candle for the requested session.
     elif asof is None:
@@ -167,8 +180,13 @@ def preview(body: StrategyConfig, _user: CurrentUser, asof: date | None = None):
     with connect(read_only=True) as conn:
         try:
             result = scan(conn, history, body)
+            if asof is None:
+                warning = feed_status()["detail"]
+                if warning:
+                    result["quote_warning"] = warning + " Showing the latest available prices."
             if capture:
                 result["provisional"] = True
+                result["captured_at"] = capture["captured_at"].isoformat()
         except ValueError as exc:
             raise HTTPException(503, str(exc)) from exc
         return company_names(conn, result)
@@ -176,17 +194,61 @@ def preview(body: StrategyConfig, _user: CurrentUser, asof: date | None = None):
 
 @router.post("")
 def create_strategy(body: StrategyInput, user: CurrentUser):
-    raise HTTPException(409, "Choose the existing Nifty 500 Buy or Sell strategy.")
+    if body.config.signal_mode != "custom_screen":
+        raise HTTPException(409, "Choose an existing strategy or create a custom screener strategy.")
+    validate_custom(body)
+    with connect() as conn:
+        validate_destination(conn, body, user)
+        row = conn.execute("""INSERT INTO strategies
+            (user_id,name,config,revision,enabled,email_enabled,run_hour,run_minute,portfolio_id,portfolio_signal,email_recipient)
+            VALUES (?,?,CAST(? AS jsonb),?,?,?,?,?,?,?,?) RETURNING *""",
+            [user.id, body.name, body.config.model_dump_json(), body.config.fingerprint(), body.enabled,
+             body.email_enabled, body.run_hour, body.run_minute, str(body.portfolio_id) if body.portfolio_id else None,
+             body.portfolio_signal, body.email_recipient]).mappings().one()
+        return strategy_listing(row, user)
+
+
+def validate_custom(body):
+    if (body.name.casefold() in {name.casefold() for name in BUILTIN_NAMES}
+            or body.config.signal_mode != "custom_screen" or body.config.top_combined is not None
+            or body.config.min_histogram_pct is not None):
+        raise HTTPException(422, "Use a custom name and screener-only settings.")
+
+
+@router.post("/histogram-{direction}")
+def create_histogram_strategy(direction: Literal["buy", "sell"], user: CurrentUser):
+    name = HISTOGRAM_STRATEGIES[direction]
+    source_name = f"Crossover {direction.title()} Signal"
+    with connect() as conn:
+        # Lock the shared base strategy so concurrent first opens create one variant.
+        source = conn.execute("""SELECT user_id,config,run_hour,run_minute FROM strategies
+            WHERE name=? ORDER BY id LIMIT 1 FOR UPDATE""", [source_name]).mappings().first()
+        if not source:
+            raise HTTPException(404, f"The shared {source_name} is unavailable.")
+        existing = conn.execute("SELECT * FROM strategies WHERE name=? ORDER BY id LIMIT 1",
+                                [name]).mappings().first()
+        if existing:
+            return strategy_listing(existing, user)
+        config = StrategyConfig.model_validate({**source["config"], "min_histogram_pct": 0.10})
+        row = conn.execute("""INSERT INTO strategies(user_id,name,config,revision,run_hour,run_minute)
+            VALUES (?,?,CAST(? AS jsonb),?,?,?) RETURNING *""", [str(source["user_id"]), name,
+            config.model_dump_json(),config.fingerprint(),source["run_hour"],source["run_minute"]]).mappings().one()
+        return strategy_listing(row, user)
 
 
 @router.put("/{strategy_id}")
 def update_strategy(strategy_id: UUID, body: StrategyInput, user: CurrentUser):
     with connect() as conn:
         current = owned(conn, strategy_id, user, lock=True)
-        direction = {"Crossover Buy Signal": "buy", "Crossover Sell Signal": "sell"}.get(current["name"])
-        if (body.name != current["name"] or body.config.direction != direction
+        direction = {"Crossover Buy Signal": "buy", "Crossover Sell Signal": "sell",
+                     **{name: side for side, name in HISTOGRAM_STRATEGIES.items()}}.get(current["name"])
+        if current["config"].get("signal_mode") == "custom_screen":
+            validate_custom(body)
+        elif (body.config.signal_mode == "custom_screen" or body.name != current["name"] or body.config.direction != direction
                 or body.config.screen.index_code != "NIFTY500" or body.config.top_combined is not None):
             raise HTTPException(422, "Use the saved Buy or Sell direction and the full Nifty 500 universe.")
+        if (body.config.min_histogram_pct is not None) != (current["name"] in HISTOGRAM_STRATEGIES.values()):
+            raise HTTPException(422, "A minimum histogram percentage belongs to a Crossover + Histogram strategy only.")
         validate_destination(conn, body, user)
         row = (
             conn.execute(
@@ -241,8 +303,8 @@ def portfolio_candidates(portfolio_id: UUID, user: CurrentUser):
 
 @router.post("/{strategy_id}/run")
 def run_strategy(strategy_id: UUID, user: CurrentUser, asof: date | None = None, revision: str | None = None):
-    from stock_agents.api.provisional import visible_snapshot
-    capture_now = visible_snapshot()
+    from stock_agents.api.strategy_quotes import strategy_history
+    _, capture_now = strategy_history(cached_history())
     if capture_now and asof in (None, capture_now["trade_date"]):
         with connect(read_only=True) as conn:
             strategy = owned(conn, strategy_id, user)
@@ -297,7 +359,7 @@ def strategy_history(
     strategy_id: UUID, user: CurrentUser, asof: date | None = None, revision: str | None = None
 ):
     with connect(read_only=True) as conn:
-        strategy = shared_strategy(conn, strategy_id)
+        strategy = shared_strategy(conn, strategy_id, user)
         if asof:
             batch = (
                 conn.execute(
@@ -350,7 +412,7 @@ def range_sessions(strategy_id: UUID, user: CurrentUser, from_date: date, to_dat
 def crossover_history(strategy_id: UUID, user: CurrentUser, before: date | None = None,
                       from_date: date | None = None, to_date: date | None = None):
     with connect(read_only=True) as conn:
-        strategy = shared_strategy(conn, strategy_id)
+        strategy = shared_strategy(conn, strategy_id, user)
         # Page by matching session so a busy session is never split across pages.
         batches = conn.execute(
             """SELECT asof,result->'rows' FROM strategy_batches

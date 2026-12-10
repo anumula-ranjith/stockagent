@@ -23,7 +23,7 @@ export function ScheduledPriceHistory({user}: {user: string}) {
   });
   const runs = history.data?.pages.flatMap(page => page.runs) ?? [];
   return <section className="surface" aria-labelledby="scheduled-price-history">
-    <div className="surface-top"><h2 id="scheduled-price-history">Angel One run history · 3:16 p.m. IST</h2></div>
+    <div className="surface-top"><h2 id="scheduled-price-history">Angel One run history · 4:00 p.m. IST</h2></div>
     <div className="table-scroll"><table aria-labelledby="scheduled-price-history">
       <thead><tr><th scope="col">Trading date</th><th scope="col">Finished at (IST)</th><th scope="col">Price and volume update</th>
         <th scope="col" title="Stocks written in the last recorded capture">Stocks updated</th>

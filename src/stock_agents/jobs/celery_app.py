@@ -1,11 +1,13 @@
 """Celery services: a control queue stays responsive during long ingestion jobs."""
 from datetime import UTC, datetime
 from threading import Event, Thread
+import json
+import logging
 import os
 
 from celery import Celery
 from celery.schedules import crontab
-from celery.signals import worker_ready, worker_shutdown
+from celery.signals import task_postrun, worker_ready, worker_shutdown
 
 from stock_agents.common.config import load_settings
 from stock_agents.jobs.queue import redis_url
@@ -36,6 +38,30 @@ app.conf.update(
         "recover-and-deliver": {"task": "quantora.tick", "schedule": 60.0},
     },
 )
+
+for entry_name, entry in app.conf.beat_schedule.items():
+    entry.setdefault("options", {}).setdefault("headers", {})["quantora_schedule"] = entry_name
+
+
+@task_postrun.connect
+def record_scheduled_outcome(task=None, state=None, retval=None, **_):
+    name = ((task.request.headers or {}) if task else {}).get("quantora_schedule")
+    if name not in app.conf.beat_schedule:
+        return
+    status = (state or "unknown").lower()
+    if status == "success" and isinstance(retval, dict):
+        if retval.get("failed"):
+            status = "partial" if retval.get("checked") else "failed"
+        elif retval.get("reason"):
+            status = "skipped"
+    try:
+        from stock_agents.jobs.queue import _redis
+        _redis(redis_url()).hset("quantora:schedule-outcomes", name, json.dumps({
+            "at": datetime.now(UTC).isoformat(), "status": status,
+        }))
+    except Exception:
+        logging.getLogger(__name__).warning("Unable to record scheduler outcome for %s", name)
+
 
 _stop = Event()
 

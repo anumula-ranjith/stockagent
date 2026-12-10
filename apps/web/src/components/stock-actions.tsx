@@ -217,7 +217,7 @@ function SaveDialog({ ticker, destination, dismiss }: { ticker: string; destinat
           </section>
         </>}
         {save.isError && <p role="alert">{save.error.message}</p>}
-        <button type="submit" className="button" disabled={save.isPending || (!watch && (!complete || !preview.isSuccess || preview.isFetching)) || (watch && (!membership.data || (!creating && !additions.length && !removals.length && !activeDrafts.length)))}>{save.isPending ? "Saving…" : creating ? "Create and save" : "Save"}</button>
+        <button type="submit" className={watch ? "button" : `button ${styles.tradeSave}`} disabled={save.isPending || (!watch && (!complete || !preview.isSuccess || preview.isFetching)) || (watch && (!membership.data || (!creating && !additions.length && !removals.length && !activeDrafts.length)))}>{save.isPending ? "Saving…" : creating ? "Create and save" : "Save"}</button>
       </form>}
     <button type="button" className="button button-secondary" disabled={save.isPending} onClick={dismiss}>{save.isSuccess ? "Done" : "Close"}</button>
   </dialog>;

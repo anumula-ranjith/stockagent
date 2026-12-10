@@ -244,6 +244,12 @@ async def retry(run_id: UUID, body: RetryInput, request: Request, user: AdminUse
     return jsonable_encoder(result)
 
 
+@router.get("/scheduled-tasks")
+def scheduled_tasks(user: AdminUser):
+    from stock_agents.jobs.schedule_inventory import schedule_inventory
+    return schedule_inventory(user.id)
+
+
 @router.get("/schedules")
 async def schedules(user: AdminUser, session: Session):
     now = datetime.now(TZ)
@@ -312,10 +318,14 @@ async def crossover_email(user: AdminUser, session: Session):
             ORDER BY trade_date DESC LIMIT 30
         )
         SELECT days.trade_date, r.recipient, d.attempted_at, d.sent_at, d.detail, coalesce(p.paused,false) AS paused,
-            (report.trade_date IS NOT NULL) AS archived,
+            (report.trade_date IS NOT NULL AND r.recipient=ANY(CAST(:recipients AS text[]))) AS archived,
             CASE WHEN d.status='sending' AND d.attempted_at < now()-interval '10 minutes'
                  THEN 'unknown' ELSE coalesce(d.status, 'pending') END AS status
-        FROM days CROSS JOIN unnest(CAST(:recipients AS text[])) AS r(recipient)
+        FROM days CROSS JOIN LATERAL (
+            SELECT unnest(CAST(:recipients AS text[])) AS recipient
+            UNION SELECT past.recipient FROM public.crossover_email_delivery past
+            WHERE past.trade_date=days.trade_date
+        ) r
         LEFT JOIN public.crossover_email_delivery d USING (trade_date, recipient)
         LEFT JOIN public.crossover_email_preference p ON p.recipient=r.recipient
         LEFT JOIN public.crossover_email_report report ON report.trade_date=days.trade_date
@@ -410,3 +420,15 @@ async def report_preferences(user: AdminUser, session: Session):
         ORDER BY r.recipient
     """), {"recipients": list(RECIPIENTS)})
     return [dict(r) for r in rows.mappings()]
+
+@router.get("/technical-strategies")
+def technical_strategies_status(user: AdminUser):
+    from stock_agents.api.strategy_quotes import feed_status
+    return feed_status()
+
+
+@router.post("/technical-strategies")
+def refresh_technical_strategies(user: AdminUser):
+    from stock_agents.api.strategy_quotes import feed_status, refresh
+    refresh(manual=True)
+    return feed_status()

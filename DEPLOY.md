@@ -68,7 +68,8 @@ Use the project root and activated virtual environment in each terminal. Start o
    | FastAPI | `python -m scripts.local api` |
    | RQ worker | `python -m scripts.local worker` |
    | APScheduler | `python -m scripts.local scheduler` |
-   | Next.js dev server | `python -m scripts.local web-dev` |
+   | Web and API with live reload | `python -m scripts.local live` |
+   | Next.js dev server only | `python -m scripts.local web-dev` |
    | Next.js production server (alternative web command) | `pnpm --dir apps/web build`, then `python -m scripts.local web` |
 
    To restart a foreground service, press Ctrl+C in its terminal, wait for exit and repeat its command. Rebuild the production frontend after changing web code.

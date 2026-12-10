@@ -14,6 +14,7 @@ import { SignInNotice, State } from "@/components/presentation";
 
 import { Button } from "@/components/ui/button";
 
+import { TechnicalStrategies } from "./technical-strategies";
 import s from "./portal.module.css";
 
 
@@ -54,13 +55,16 @@ const dailyLabels: Record<string, string> = {
 
 type FactorCoverage = {session:string|null;members:number;factors:{tab:string;factor:string;available:number;pending:string[]}[]};
 
+type ScheduledTask = {id?:string;name:string;description:string;owner:string;schedule:string;next_run:string|null;last_run:string|null;status:string;enabled:boolean};
+type TaskInventory = {tasks:ScheduledTask[];as_of:string;warnings:string[]};
+
 type Delivery = {
   trade_date: string; recipient: string; status: "pending" | "sending" | "sent" | "failed" | "unknown";
   paused: boolean; archived: boolean; attempted_at: string | null; sent_at: string | null; detail: string | null;
 };
 const deliveryLabel = {pending:"Awaiting send", sending:"Sending", sent:"Sent", failed:"Failed", unknown:"Unconfirmed"};
 
-const tabs = ["Daily update","Crossover email","Overview","Pipelines","Schedules","Data quality","Users","Audit"] as const;
+const tabs = ["Daily update","Technical strategies","Crossover email","Overview","Pipelines","Schedules","Data quality","Users","Audit"] as const;
 
 
 
@@ -111,6 +115,8 @@ export function AdminPortal() {
     queryFn:()=>api<Run>("/admin/runs/"+selected),refetchInterval:q=>q.state.data&&active(q.state.data.status)?2000:false});
 
   const schedules=useQuery({queryKey:[...key,"schedules"],enabled:allowed&&(tab==="Schedules"||tab==="Overview"),queryFn:()=>api<Schedule[]>("/admin/schedules")});
+  const taskInventory=useQuery({queryKey:[...key,"scheduled-tasks"],enabled:allowed&&tab==="Schedules",
+    queryFn:()=>api<TaskInventory>("/admin/scheduled-tasks"),refetchInterval:30000});
 
   const factors=useQuery({queryKey:[...key,"factor-coverage"],enabled:allowed&&tab==="Daily update",
     queryFn:()=>api<FactorCoverage>("/admin/factor-coverage"),refetchInterval:60000});
@@ -188,6 +194,7 @@ export function AdminPortal() {
 
     </section>}
 
+    {tab==="Technical strategies" && <TechnicalStrategies user={session.data.id}/>}
     {tab==="Crossover email" && <section className="surface">
       <h2>Daily crossover email</h2>
       <p>Combined Nifty 500 buy and sell report. Sent means the mail server accepted the message. Times are in IST.</p>
@@ -331,11 +338,27 @@ export function AdminPortal() {
 
     </>}
 
-    {tab==="Schedules"&&<section className="surface"><h2>Daily schedules</h2><p>Timezone: Asia/Kolkata. Missed slots catch up within 24 hours after recovery. Pausing a schedule does not cancel an existing run.</p>
+    {tab==="Schedules"&&<><section className="surface">
+      <div className={s.header}><div><h2>Scheduled tasks</h2><p>All times are in IST. Refreshes every 30 seconds.</p></div>
+        <Button variant="secondary" disabled={taskInventory.isFetching} onClick={()=>void taskInventory.refetch()}>Refresh tasks</Button></div>
+      {taskInventory.isError&&<State error>{taskInventory.error.message}</State>}
+      {taskInventory.isPending?<State>Loading scheduled tasks…</State>:taskInventory.data&&<>
+        {taskInventory.data.warnings.map(warning=><p key={warning} className={s.warning}>{warning}</p>)}
+        <div className={s.taskScroll} role="region" aria-label="Scheduled tasks" tabIndex={0}><table>
+          <thead><tr><th scope="col">Task</th><th scope="col">Schedule (IST)</th><th scope="col">Last run / status</th><th scope="col">Next run (IST)</th></tr></thead>
+          <tbody>{taskInventory.data.tasks.map(task=><tr key={task.id??task.owner+task.name}>
+            <td><strong>{task.name}</strong><small>{task.owner}</small><p>{task.description}</p></td>
+            <td>{task.schedule}</td><td><Badge status={task.status}/>{task.last_run&&<small>{format(task.last_run)}</small>}</td>
+            <td>{task.enabled?(task.next_run?format(task.next_run):"Unavailable"):"Paused"}</td>
+          </tr>)}</tbody></table></div>
+        <p>Next run shows the scheduled check. “Dispatched” means the scheduler queued the task and its outcome is unconfirmed. Scan and coverage timestamps come from the latest saved result.</p>
+      </>}
+    </section><section className="surface"><h2>Pipeline schedule controls</h2><p>Missed slots catch up within 24 hours after recovery.</p>
 
       {schedules.isError?<State error>{schedules.error.message}</State>:!schedules.data?<State>Loading schedules…</State>:schedules.data.map(item=><div className={s.schedule} key={item.id}><div><h3>{item.label} · {String(item.hour).padStart(2,"0")}:{String(item.minute).padStart(2,"0")}</h3><p>{item.enabled?"Next: "+format(item.next_run):"Paused"}</p></div><Button disabled={write.isPending} variant="secondary" onClick={()=>write.mutate({path:"/admin/schedules/"+item.id,method:"PATCH",body:{enabled:!item.enabled}})}>{item.enabled?"Pause":"Resume"} {item.label.toLowerCase()}</Button></div>)}
 
-    </section>}
+
+    </section></>}
 
     {tab==="Data quality"&&<section className="surface"><h2>Data coverage</h2>{quality.isError?<State error>{quality.error.message}</State>:!quality.data?<State>Checking market coverage…</State>:<><p>Session {quality.data.trade_date} · current Nifty 500 + F&O membership</p><div className={s.cards}><Card title="Members" value={quality.data.members}/><Card title="Priced" value={quality.data.priced}/><Card title="Adjusted closes" value={quality.data.adjusted}/></div>
 

@@ -198,6 +198,7 @@ class AccountToken(Base):
 
 class PortfolioAccount(Base):
     __tablename__ = "portfolio_accounts"
+    holding_levels = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     id = Column(Uuid(as_uuid=False), primary_key=True, server_default=text("gen_random_uuid()"))
     user_id = Column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     name = Column(String(80), nullable=False)
