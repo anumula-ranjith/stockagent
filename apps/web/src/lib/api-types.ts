@@ -1866,6 +1866,15 @@ export interface components {
         };
         /** HoldingOut */
         HoldingOut: {
+            angel_snapshot?: boolean;
+            live_date: string;
+            live_day_basis: number | null;
+            buy_date: string;
+            days_held: number;
+            day_pnl: number | null;
+            day_return_pct: number | null;
+            stop_loss?: number | null;
+            target?: number | null;
             /** Ticker */
             ticker: string;
             /** Quantity */

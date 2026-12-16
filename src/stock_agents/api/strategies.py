@@ -154,6 +154,46 @@ def save_daily_alert_recipients(strategy_id: UUID, body: DailyAlertRecipients, u
     return {"recipients": recipients, "email_enabled": bool(recipients)}
 
 
+@router.get("/crossover-backtest")
+def crossover_backtest(
+    _user: CurrentUser, start: date | None = None, end: date | None = None,
+    stop_pct: float = 4, target_pct: float = 12,
+    compare_stop: float = 4, compare_target: float = 12,
+):
+    from stock_agents.api.strategy_quotes import refresh, strategy_history
+    from stock_agents.engine.crossover_backtest import replay, validate_levels
+
+    try:
+        validate_levels(stop_pct, target_pct)
+        validate_levels(compare_stop, compare_target)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    with connect(read_only=True) as conn:
+        configs = []
+        for side in ("Buy", "Sell"):
+            row = conn.execute(
+                "SELECT config FROM strategies WHERE name=? ORDER BY id LIMIT 1",
+                [f"Crossover {side} Signal"],
+            ).mappings().first()
+            if not row:
+                raise HTTPException(503, f"Crossover {side} Signal is unavailable.")
+            configs.append(StrategyConfig.model_validate(row["config"]))
+    if end is None:
+        refresh()
+    history, quote = strategy_history(cached_history())
+    if not quote:
+        history = through(history, closed_through())
+    try:
+        result = replay(history, *configs, start=start, end=end, stop_pct=stop_pct,
+                        target_pct=target_pct, compare=(compare_stop, compare_target))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if quote and result["end"] == quote["trade_date"]:
+        result["provisional_at"] = quote["captured_at"]
+    return result
+
+
 @router.post("/preview")
 def preview(body: StrategyConfig, _user: CurrentUser, asof: date | None = None):
     from stock_agents.api.strategy_quotes import feed_status, refresh, strategy_history

@@ -118,13 +118,31 @@
   white-space:normal; min-width:160px; max-width:280px;
   color:var(--muted); font-size:12.5px; font-style:italic;
 }
-.weight { display:flex; align-items:center; gap:8px; }
-.weight i {
-  display:inline-block; height:4px;
-  max-width:60px; min-width:2px;
-  background:var(--accent); border-radius:0;
-  animation:bar-grow 420ms var(--ease-out) both;
+.holdings :is(th, td) {
+  padding: 12px 9px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
+.holdings :is(th, td):nth-child(n+3) { text-align: right; }
+.sortHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.sortHeader svg { opacity: .55; }
+.holdings th[aria-sort] .sortHeader, .sortHeader:hover { color: var(--accent); }
+.holdings th[aria-sort] svg, .sortHeader:hover svg { opacity: 1; }
+.sortHeader:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.holdings td:last-child > button { margin-left: 8px; padding: 4px 8px; }
+.holdings form { min-width: 220px; white-space: normal; text-align: left; }
 .kind {
   text-transform:uppercase;
   letter-spacing:.09em; font-size:10.5px;

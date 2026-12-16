@@ -1,6 +1,7 @@
 """Private manual portfolios and watchlists, priced from local EOD observations."""
 
-from datetime import date, datetime, timedelta
+from bisect import bisect_right
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from time import monotonic
 from typing import Literal
@@ -14,7 +15,7 @@ from sqlalchemy import case, delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from stock_agents.api.auth import CurrentUser, Session
-from stock_agents.engine.portfolio_ledger import LedgerError, calculate
+from stock_agents.engine.portfolio_ledger import LedgerError, calculate, daily_basis
 from stock_agents.storage.postgres import (
     PortfolioAccount,
     PortfolioEntry,
@@ -25,7 +26,7 @@ from stock_agents.storage.postgres import (
 
 router = APIRouter(tags=["personal"])
 Money = Decimal
-_quote_cache: dict[str, tuple[float, "QuoteOut"]] = {}
+_quote_cache: dict[str, tuple[float, "StoredQuote"]] = {}
 
 
 class NameInput(BaseModel):
@@ -80,6 +81,10 @@ class QuoteOut(BaseModel):
     change_pct: float | None
 
 
+class StoredQuote(QuoteOut):
+    previous_close: float | None
+
+
 class HoldingLevels(BaseModel):
     ticker: str = Field(min_length=1, max_length=40)
     stop_loss: float | None = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
@@ -93,6 +98,13 @@ class HoldingLevels(BaseModel):
 
 
 class HoldingOut(BaseModel):
+    angel_snapshot: bool = False
+    live_date: date
+    live_day_basis: float | None
+    buy_date: date
+    days_held: int
+    day_pnl: float | None
+    day_return_pct: float | None
     stop_loss: float | None = None
     target: float | None = None
     ticker: str
@@ -152,6 +164,18 @@ def today() -> date:
     return datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
 
+def trading_days_held(buy_dates: set[date], now: datetime) -> dict[date, int]:
+    """Count completed NSE sessions after each open lot's purchase date."""
+    from stock_agents.jobs.pipelines import market_calendar
+
+    if not buy_dates:
+        return {}
+    end = now.astimezone(ZoneInfo("Asia/Kolkata")).date()
+    schedule = market_calendar().schedule(min(buy_dates), end)
+    sessions = schedule.index[schedule.market_close <= now].date
+    return {day: len(sessions) - bisect_right(sessions, day) for day in buy_dates}
+
+
 def num(value: Decimal | float | None) -> float | None:
     return float(value) if value is not None else None
 
@@ -179,7 +203,7 @@ async def known_ticker(session: AsyncSession, ticker: str) -> str:
     return value
 
 
-async def quotes(session: AsyncSession, tickers: list[str]) -> dict[str, QuoteOut]:
+async def quotes(session: AsyncSession, tickers: list[str]) -> dict[str, StoredQuote]:
     if not tickers:
         return {}
     now = monotonic()
@@ -213,7 +237,8 @@ async def quotes(session: AsyncSession, tickers: list[str]) -> dict[str, QuoteOu
     for ticker, values in grouped.items():
         last = values[0] if values else None
         previous = values[1] if len(values) > 1 else None
-        result[ticker] = QuoteOut(close=last[1] if last else None, price_date=last[0] if last else None,
+        result[ticker] = StoredQuote(close=last[1] if last else None, price_date=last[0] if last else None,
+            previous_close=previous[1] if previous else None,
             change_pct=100 * (last[1] / previous[1] - 1) if last and previous else None)
     for ticker, quote in result.items():
         _quote_cache[ticker] = (now + 120, quote)
@@ -306,12 +331,30 @@ async def portfolio_detail(portfolio_id: UUID, user: CurrentUser, session: Sessi
     entries = await entries_for(session, account.id)
     ledger = valid_ledger(entries)
     prices = await quotes(session, list(ledger["holdings"]))
+    captured = {}
+    if prices:
+        snapshots = await session.execute(text("""
+            SELECT t.ticker, p.trade_date, (p.payload -> t.ticker ->> 'price')::float AS price
+            FROM public.angel_price_publication p
+            CROSS JOIN unnest(CAST(:tickers AS text[])) AS t(ticker)
+            WHERE p.id = 1 AND p.trade_date <= :today AND jsonb_exists(p.payload, t.ticker)
+        """), {"tickers": list(prices), "today": today()})
+        captured = {row.ticker: row for row in snapshots}
     holdings = []
     market_value = 0.0
     unrealized = 0.0
     unpriced = 0
+    as_of = today()
+    days_by_purchase = trading_days_held(
+        {holding["lots"][0].bought for holding in ledger["holdings"].values()}, datetime.now(UTC)
+    )
     for ticker, holding in ledger["holdings"].items():
         quote = prices[ticker]
+        snapshot = captured.get(ticker)
+        use_snapshot = snapshot is not None and (quote.price_date is None or snapshot.trade_date > quote.price_date)
+        if use_snapshot:
+            quote = StoredQuote(close=snapshot.price, price_date=snapshot.trade_date,
+                                previous_close=quote.close, change_pct=None)
         qty, basis = float(holding["quantity"]), float(holding["cost_basis"])
         value = qty * quote.close if quote.close is not None else None
         if value is None:
@@ -319,8 +362,15 @@ async def portfolio_detail(portfolio_id: UUID, user: CurrentUser, session: Sessi
         else:
             market_value += value
             unrealized += value - basis
+        buy_date = holding["lots"][0].bought
+        day_basis = daily_basis(holding["lots"], quote.price_date, quote.previous_close)
+        prior = quote.previous_close if quote.price_date == as_of else quote.close
+        day_pnl = value - day_basis if value is not None and day_basis is not None else None
         holdings.append(HoldingOut(**(account.holding_levels or {}).get(ticker, {}), ticker=ticker, quantity=qty, cost_basis=basis, average_cost=basis / qty,
-            close=quote.close, price_date=quote.price_date, market_value=value,
+            buy_date=buy_date, days_held=days_by_purchase[buy_date], day_pnl=day_pnl,
+            live_date=as_of, live_day_basis=daily_basis(holding["lots"], as_of, prior),
+            day_return_pct=100 * day_pnl / day_basis if day_basis and day_pnl is not None else None,
+            close=quote.close, price_date=quote.price_date, market_value=value, angel_snapshot=use_snapshot,
             unrealized_pnl=value - basis if value is not None else None, weight_pct=None))
     for holding in holdings:
         if holding.market_value is not None and market_value:

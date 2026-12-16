@@ -59,9 +59,13 @@ def through(history: History, day) -> History:
     return replace(history, **fields, latest_sources={}, latest_trades={})
 
 
-def crossovers(diff: pd.DataFrame, count: int) -> dict[str, list[str]]:
+def crossing(diff: pd.DataFrame) -> pd.DataFrame:
     """A positive sample must have an observed nonpositive immediately prior sample."""
-    events = (diff.gt(0) & diff.shift().le(0)).tail(count)
+    return diff.gt(0) & diff.shift().le(0)
+
+
+def crossovers(diff: pd.DataFrame, count: int) -> dict[str, list[str]]:
+    events = crossing(diff).tail(count)
     return {
         ticker: [d.date().isoformat() for d in events.index[events[ticker]]]
         for ticker in diff.columns

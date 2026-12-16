@@ -13,6 +13,7 @@ import { DataTable } from "@/components/data-table";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { ResultActions } from "./result-actions";
+import { CrossoverBacktest } from "./crossover-backtest";
 import { histogramStrategyNames, signalLabel as label, newStrategy, strategyBody, strategyDraft, type Strategy, type StrategyBatch, type StrategyDraft, type StrategyHistory, type StrategyResult, type SignalRow, type Direction } from "@/lib/strategy-types";
 import s from "../screener/screener.module.css";
 import c from "./strategies.module.css";
@@ -58,12 +59,18 @@ function StrategyInfo({draft, indexName}:{draft:StrategyDraft; indexName:string}
   </>;
 }
 
-export function Strategies() {
+export function Strategies({backtest=false}:{backtest?:boolean}) {
   const session=useSession();
   if(session.isPending)return <State>Checking your account…</State>;
   if(session.error)return <State error>{session.error.message}</State>;
-  if(!session.data)return <SignInNotice next="/strategies">Sign in to save strategies, signal history, and email preferences.</SignInNotice>;
-  return <StrategyWorkspace key={session.data.id} user={session.data.id}/>;
+  if(!session.data)return <SignInNotice next={backtest?"/strategies/backtest":"/strategies"}>Sign in to view strategies and backtests.</SignInNotice>;
+  return <>
+    <nav aria-label="Strategy views" className="flex flex-wrap gap-2 mb-4">
+      <Button asChild variant={backtest?"secondary":"primary"}><Link aria-current={!backtest?"page":undefined} href="/strategies">Signals</Link></Button>
+      <Button asChild variant={backtest?"primary":"secondary"}><Link aria-current={backtest?"page":undefined} href="/strategies/backtest">Crossover backtest</Link></Button>
+    </nav>
+    {backtest?<CrossoverBacktest user={session.data.id}/>:<StrategyWorkspace key={session.data.id} user={session.data.id}/>}
+  </>;
 }
 
 type PastCrossover=Pick<SignalRow,"ticker"|"company_name"|"signal"|"ema_crossover_date"|"macd_crossover_date"> & {asof:string};

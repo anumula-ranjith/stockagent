@@ -16,7 +16,7 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from stock_agents.api.auth import CurrentUser, Session
-from stock_agents.api.personal import known_ticker, watchlist_for
+from stock_agents.api.personal import entries_for, known_ticker, portfolio_for, valid_ledger, watchlist_for
 from stock_agents.sources.angel_market import HISTORY, QUOTE, authenticated_client
 from stock_agents.sources.angel_one import AngelOneError, _data, number
 from stock_agents.storage.postgres import WatchlistItem
@@ -47,8 +47,17 @@ def quote_batch(tickers):
     # The public instrument master maps an entire list in a single download.
     from stock_agents.sources.angel_market import fetch_full_quotes
     rows = fetch_full_quotes(tickers, datetime.now(TZ).date())
-    return {inst.ticker: {"price": number(row.get("ltp")), "time":row.get("exchTradeTime")}
-            for inst,row in rows if number(row.get("ltp")) is not None}
+    quotes = {}
+    for inst, row in rows:
+        price = number(row.get("ltp"))
+        stamp = row.get("exchTradeTime")
+        try:
+            day = datetime.strptime(stamp, "%d-%b-%Y %H:%M:%S").date()
+        except (TypeError, ValueError):
+            continue
+        if price is not None and price > 0:
+            quotes[inst.ticker] = {"price": price, "time": stamp, "trade_date": day.isoformat()}
+    return quotes
 
 
 @lru_cache(maxsize=512)
@@ -202,7 +211,10 @@ async def broker_ticks(socket, tickers, until):
                     ticker = symbols.get(packet[2:27].split(b"\0",1)[0].decode("ascii"))
                     stamp,paise = struct.unpack_from("<qq",packet,35)
                     if ticker and paise>0 and stamp>0:
-                        latest[ticker]={"source":"tick","price":paise/100,"time":datetime.fromtimestamp(stamp/1000,TZ).strftime("%d-%b-%Y %H:%M:%S")}
+                        traded = datetime.fromtimestamp(stamp/1000, TZ)
+                        latest[ticker] = {"source": "tick", "price": paise / 100,
+                                          "time": traded.strftime("%d-%b-%Y %H:%M:%S"),
+                                          "trade_date": traded.date().isoformat()}
                         received_tick = True
                         await socket.send_json({"quotes":{ticker:latest[ticker]},"mode":"ticks","delta":True})
                         last_flush=time.monotonic()
@@ -223,7 +235,32 @@ tickets = {}
 async def subscribe(list_id:UUID,user:CurrentUser,session:Session):
     watchlist = await watchlist_for(session,user.id,list_id)
     tickers = list(await session.scalars(select(WatchlistItem.ticker).where(WatchlistItem.watchlist_id==watchlist.id)))
-    return issue_ticket(tickers)
+    return issue_ticket(tickers, live=True)
+
+
+async def portfolio_symbols(portfolio_id: UUID, user: CurrentUser, session: Session):
+    account = await portfolio_for(session, user.id, portfolio_id)
+    ledger = valid_ledger(await entries_for(session, account.id))
+    return sorted(ledger["holdings"])
+
+
+@router.get("/portfolio/{portfolio_id}/quotes")
+async def portfolio_quotes(portfolio_id: UUID, user: CurrentUser, session: Session):
+    symbols = await portfolio_symbols(portfolio_id, user, session)
+    try:
+        quotes = await run_in_threadpool(quote_batch, symbols) if symbols else {}
+    except (AngelOneError, httpx.HTTPError):
+        raise HTTPException(503, "Angel One quotes unavailable") from None
+    checked = datetime.now(TZ)
+    return {"checked_at": checked.isoformat(), "quotes": {
+        ticker: quote for ticker, quote in quotes.items()
+        if quote["trade_date"] == checked.date().isoformat()
+    }}
+
+
+@router.post("/portfolio/{portfolio_id}")
+async def subscribe_portfolio(portfolio_id: UUID, user: CurrentUser, session: Session):
+    return issue_ticket(await portfolio_symbols(portfolio_id, user, session), live=True)
 
 
 @router.post("/subscribe/{ticker}")
@@ -231,14 +268,16 @@ async def subscribe_stock(ticker:str,user:CurrentUser,session:Session):
     return issue_ticket([await known_ticker(session,ticker)])
 
 
-def issue_ticket(tickers):
+def issue_ticket(tickers, *, live=False):
+    if not tickers:
+        raise HTTPException(422, "There are no stocks to subscribe to.")
     now = time.monotonic()
     for key in list(tickets):
         if tickets[key][0]<now:
             tickets.pop(key,None)
     ticket = secrets.token_urlsafe(32)
     from stock_agents.storage.publication import scope
-    tickets[ticket]=(now+20,tickers,scope.get())
+    tickets[ticket]=(now+20,tickers,None if live else scope.get())
     return {"ticket":ticket}
 
 
@@ -264,7 +303,11 @@ async def stream(socket:WebSocket):
             await socket.send_json({'quotes':await run_in_threadpool(snapshot_quotes),'mode':'published','release':grant[2]})
             await socket.close()
             return
-        if await broker_ticks(socket,grant[1],until):
+        try:
+            streamed = await broker_ticks(socket, grant[1], until)
+        except (AngelOneError, httpx.HTTPError):
+            streamed = False
+        if streamed:
             await socket.close()
             return
         while time.monotonic()<until:

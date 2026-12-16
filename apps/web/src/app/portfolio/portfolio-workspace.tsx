@@ -1,7 +1,7 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Plus, Trash2 } from "lucide-react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus, Trash2 } from "lucide-react";
 import { parseAsString, useQueryState } from "nuqs";
 import { useEffect, useState, type FormEvent } from "react";
 import { SignInNotice, State } from "@/components/presentation";
@@ -10,14 +10,28 @@ import { TickerPicker } from "@/components/ticker-picker";
 import { useSession } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { useMarketPrices, type Price } from "@/lib/use-market-prices";
+import { markPortfolio } from "@/lib/portfolio-prices";
+import type { ProvisionalQuote } from "@/lib/provisional-prices";
 import { csvDownload, inr, signed, type Holding, type PortfolioDetail, type PortfolioRow } from "@/lib/personal-types";
 import s from "./workspace.module.css";
 import { AngelOnePanel } from "./angel-one";
 import { StrategyCandidates } from "./strategy-candidates";
 
 const today = () => new Date().toLocaleDateString("en-CA", {timeZone:"Asia/Kolkata"});
-const pct = (n:number) => `${n.toFixed(1)}%`;
+const refreshInterval = 5 * 60 * 1000;
+function pnlColor(value:number|null) {
+  if (value == null || value === 0) return undefined;
+  return value > 0 ? s.up : s.down;
+}
 const amount = (value:number|null) => value == null ? "—" : inr.format(value);
+
+const percentReturn = new Intl.NumberFormat("en-IN", {
+  style:"percent", minimumFractionDigits:2, maximumFractionDigits:2, signDisplay:"exceptZero",
+});
+function formatReturn(pnl:number|null, basis:number) {
+  return pnl == null || basis <= 0 ? "—" : percentReturn.format(pnl / basis);
+}
 
 export function PortfolioWorkspace() {
   const session = useSession();
@@ -39,7 +53,8 @@ export function PortfolioWorkspace() {
   const accounts = useQuery({queryKey:["my-portfolios",session.data?.id],enabled:!!session.data,
     queryFn:({signal})=>api<PortfolioRow[]>("/portfolios",{signal})});
   useEffect(() => { if (accounts.data?.length && !selected) setSelected(accounts.data[0].id); }, [accounts.data,selected]);
-  const detail = useQuery({queryKey:["portfolio-detail",selected,session.data?.id],enabled:!!session.data&&!!selected,
+  const detail = useQuery({queryKey:["portfolio-detail",selected,session.data?.id],
+    refetchInterval:refreshInterval, refetchIntervalInBackground:true, enabled:!!session.data&&!!selected,
     queryFn:({signal})=>api<PortfolioDetail>(`/portfolios/${selected}`,{signal})});
   const refresh = () => {void client.invalidateQueries({queryKey:["my-portfolios"]}); void client.invalidateQueries({queryKey:["portfolio-detail"]});};
   const create = useMutation({mutationFn:()=>api<PortfolioRow>("/portfolios",{method:"POST",body:JSON.stringify({name,initial_cash:cash||"0",initial_date:openingDate})}),
@@ -54,7 +69,43 @@ export function PortfolioWorkspace() {
   const erase = useMutation({mutationFn:()=>api(`/portfolios/${selected}`,{method:"DELETE"}),onSuccess:()=>{setSelected("");refresh();}});
   function submitCreate(event:FormEvent) { event.preventDefault(); create.mutate(); }
   function submitTrade(event:FormEvent) { event.preventDefault(); add.mutate(); }
-  const report = detail.data;
+  const symbols = detail.data?.holdings.map(row=>row.ticker).sort().join(",") ?? "";
+  const canStream = typeof window !== "undefined" && (
+    !!process.env.NEXT_PUBLIC_MARKET_WS_ORIGIN || ["localhost", "127.0.0.1"].includes(window.location.hostname)
+  );
+  const feed = useMarketPrices(canStream ? selected : "", symbols, "portfolio");
+  const batch = useQuery({
+    queryKey:["portfolio-quotes",session.data?.id,selected,symbols],
+    enabled:!!session.data && !!selected && !!symbols,
+    queryFn:({signal})=>api<{checked_at:string; quotes:Record<string,Price>}>(
+      `/market-feed/portfolio/${selected}/quotes`, {signal}),
+    refetchInterval:refreshInterval, refetchIntervalInBackground:true, retry:false,
+  });
+  const prices = {...batch.data?.quotes};
+  for (const [ticker, tick] of Object.entries(feed.quotes)) {
+    const existing = prices[ticker];
+    if (!existing || (tick.trade_date === existing.trade_date && (tick.time ?? "") >= (existing.time ?? ""))) {
+      prices[ticker] = tick;
+    }
+  }
+  const missing = detail.data?.holdings.filter(row =>
+    !row.angel_snapshot && prices[row.ticker]?.trade_date !== row.live_date && row.price_date !== row.live_date
+  ) ?? [];
+  const snapshots = useQueries({queries:missing.map(({ticker})=>({
+    queryKey:["provisional-stock-quote",ticker,session.data?.id],
+    queryFn:({signal}:{signal:AbortSignal})=>api<ProvisionalQuote|null>(
+      "/market-feed/provisional/"+encodeURIComponent(ticker),{signal}),
+    staleTime:30000, refetchInterval:refreshInterval, refetchIntervalInBackground:true, retry:false,
+  }))});
+  snapshots.forEach(({data},index)=>{
+    const row = missing[index];
+    if (data && row && data.trade_date > (row.price_date ?? "")) {
+      prices[row.ticker] = {...data, time:data.time.slice(11,19)};
+    }
+  });
+  const report = detail.data && markPortfolio(detail.data, prices);
+  const sessionDate = today();
+  const quoted = report?.holdings.filter(row=>row.price_date === sessionDate && row.close != null).length ?? 0;
   if (session.isPending) return <State>Checking your account…</State>;
   if (!session.data) return <SignInNotice next="/portfolio">Your portfolios are private to your account.</SignInNotice>;
   return <div className={s.layout}>
@@ -75,9 +126,13 @@ export function PortfolioWorkspace() {
     </aside>
     <div className={s.main}>
       {!selected ? <div className="surface"><State>Create a portfolio to start recording trades and cash movements.</State></div>
-        : detail.isError ? <div className="surface"><State error>{detail.error.message}</State></div>
+        : detail.isError && !report ? <div className="surface"><State error>{detail.error.message}</State></div>
         : !report ? <div className="surface"><State>Loading portfolio…</State></div> : <>
-        <div className="surface-top surface"><div><h2 className="section-title">{report.name}</h2><p className="subtle">Manual INR portfolio · prices from local end-of-day data</p></div>
+        <div className="surface-top surface"><div><h2 className="section-title">{report.name}</h2>
+          {symbols && <p className="subtle">{batch.isError ? "Angel One refresh failed · showing last available prices"
+            : batch.data ? "Angel One · checked "+batch.data.checked_at.slice(11,19)+" IST"
+            : "Checking Angel One…"} · {quoted}/{report.holdings.length} priced today · Refresh every 5 min</p>}
+          {detail.isRefetchError && <p className={s.warning} role="status">Portfolio refresh failed. Showing the last available holdings.</p>}</div>
           <div className={s.actions}><Button variant="ghost" disabled={rename.isPending} onClick={()=>{const next=prompt("Portfolio name",report.name);if(next?.trim()&&next.trim()!==report.name)rename.mutate(next.trim());}}>Rename</Button>
             <Button variant="secondary" onClick={()=>csvDownload(`${report.name.replace(/[^a-z0-9-]/gi,"_")}-transactions.csv`,
             [["Date","Type","Ticker","Quantity","Price","Fees","Amount","Note"],...report.entries.map(row=>[row.trade_date,row.kind,row.ticker,row.quantity,row.price,row.fees,row.amount,row.note])])}>
@@ -88,7 +143,7 @@ export function PortfolioWorkspace() {
           <div><small>Total equity</small><strong>{inr.format(report.total_equity)}</strong><span>Cash + priced holdings</span></div>
           <div><small>Invested market value</small><strong>{inr.format(report.market_value)}</strong><span>{report.holdings.length} open positions</span></div>
           <div><small>Available cash</small><strong>{inr.format(report.cash)}</strong><span>After all entries</span></div>
-          <div><small>Total P&amp;L</small><strong className={report.total_pnl>=0?s.up:s.down}>{signed(report.total_pnl)}</strong><span>Equity − net contributions</span></div>
+          <div><small>Total P&amp;L</small><strong className={report.total_pnl>=0?s.up:s.down}>{signed(report.total_pnl)}</strong><span>{formatReturn(report.unpriced_count ? null : report.total_pnl, report.net_contributions)} return on net contributions</span></div>
           <div><small>Realized P&amp;L</small><strong className={report.realized_pnl>=0?s.up:s.down}>{signed(report.realized_pnl)}</strong><span>FIFO cost basis</span></div>
           <div><small>Unrealized P&amp;L</small><strong className={report.unrealized_pnl>=0?s.up:s.down}>{signed(report.unrealized_pnl)}</strong><span>Open positions</span></div>
         </div>
@@ -122,7 +177,7 @@ export function PortfolioWorkspace() {
           {remove.isError && <p className={s.error} role="alert">{remove.error.message}</p>}</section>
       </>}
       <AngelOnePanel manual={report?.holdings??[]}/>
-      <p className={s.hint}>Manual trades use end-of-day local prices. Angel One holdings remain a separate read-only snapshot.</p>
+      <p className={s.hint}>The broker comparison uses your last synced holdings.</p>
     </div>
   </div>;
 }
@@ -133,6 +188,35 @@ function levelStatus(row: Holding) {
   if (row.stop_loss != null && row.close <= row.stop_loss) return "Stop-loss reached";
   if (row.target != null && row.close >= row.target) return "Target reached";
   return "Monitoring";
+}
+
+function LevelInput({label, name, level, cost}: {
+  label:string; name:string; level:number|null|undefined; cost:number;
+}) {
+  const [price, setPrice] = useState(level == null ? "" : String(level));
+  const asPercent = (value:number) => String(Number(((value / cost - 1) * 100).toFixed(4)));
+  const [percent, setPercent] = useState(level == null || cost <= 0 ? "" : asPercent(level));
+  return <fieldset>
+    <legend>{label}</legend>
+    <label className="field">Price per share (₹)<input name={name} type="number" min="0.0001" max="1000000000" step="any"
+      value={price} onChange={e=>{
+        const input = e.currentTarget;
+        setPrice(input.value);
+        setPercent(cost > 0 && Number.isFinite(input.valueAsNumber) ? asPercent(input.valueAsNumber) : "");
+      }}/></label>
+    <label className="field">Change from avg cost (%)<input type="number" step="any" disabled={cost <= 0}
+      value={percent} onChange={e=>{
+        const input = e.currentTarget;
+        setPercent(input.value);
+        setPrice(Number.isFinite(input.valueAsNumber) ? String(Number((cost * (1 + input.valueAsNumber / 100)).toFixed(4))) : "");
+      }}/></label>
+  </fieldset>;
+}
+
+function HoldingLevel({level, row}: {level:number|null|undefined; row:Holding}) {
+  if (level == null) return <>—</>;
+  const projectedPnl = level * row.quantity - row.cost_basis;
+  return <span title={`${levelStatus(row)} · ${formatReturn(projectedPnl, row.cost_basis)} · ${signed(projectedPnl)} P&L`}>{inr.format(level)}</span>;
 }
 
 function HoldingLevelEditor({portfolio, row}: {portfolio:string; row:Holding}) {
@@ -157,18 +241,48 @@ function HoldingLevelEditor({portfolio, row}: {portfolio:string; row:Holding}) {
     }
     setError(""); save.mutate({stop_loss:stop,target});
   }
-  if (!editing) return <Button variant="secondary" aria-label={`Edit price levels for ${row.ticker}`} onClick={()=>{save.reset();setError("");setEditing(true);}}>Edit levels</Button>;
+  if (!editing) return <Button variant="secondary" aria-label={`Edit price levels for ${row.ticker}`} onClick={()=>{save.reset();setError("");setEditing(true);}}>Edit</Button>;
   return <form onSubmit={submit} aria-label={`Price levels for ${row.ticker}`}>
-    <label className="field">Stop-loss (₹)<input name="stop" type="number" min="0.0001" max="1000000000" step="any" defaultValue={row.stop_loss ?? ""}/></label>
-    <label className="field">Target (₹)<input name="target" type="number" min="0.0001" max="1000000000" step="any" defaultValue={row.target ?? ""}/></label>
-    <small>Leave a level blank to clear it.</small>
+    <LevelInput label="Stop-loss" name="stop" level={row.stop_loss} cost={row.average_cost}/>
+    <LevelInput label="Target" name="target" level={row.target} cost={row.average_cost}/>
+    <small>Use a negative percentage for a price below average cost. Leave a level blank to clear it.</small>
     <div className={s.actions}><Button type="submit" disabled={save.isPending}>{save.isPending?"Saving…":"Save"}</Button>
       <Button type="button" variant="secondary" disabled={save.isPending} onClick={()=>setEditing(false)}>Cancel</Button></div>
     {(error || save.error) && <span role="alert">{error || save.error?.message}</span>}
   </form>;
 }
 
+type HoldingColumn = {
+  label: string;
+  title?: string;
+  value: (row: Holding) => number | string | null | undefined;
+};
+
+const holdingColumns: HoldingColumn[] = [
+  {label:"Stock", value:row=>row.ticker},
+  {label:"Buy date / Trading days", value:row=>row.buy_date, title:"Completed NSE sessions after the oldest purchase still held"},
+  {label:"Qty", value:row=>row.quantity},
+  {label:"Buy price", value:row=>row.average_cost, title:"Average cost of remaining shares including buy fees"},
+  {label:"Current price", value:row=>row.close},
+  {label:"Overall P&L (%)", value:row=>row.unrealized_pnl, title:"Unrealized P&L and return on cost, sorted by rupee amount"},
+  {label:"Day’s P&L (%)", value:row=>row.day_pnl, title:"Day’s P&L and return, sorted by rupee amount"},
+  {label:"Stop-loss", value:row=>row.stop_loss},
+  {label:"Target", value:row=>row.target},
+];
+
+type HoldingSort = {column: HoldingColumn; direction: "ascending" | "descending"};
+
+function compareHoldings(a: Holding, b: Holding, sort: HoldingSort) {
+  const left = sort.column.value(a);
+  const right = sort.column.value(b);
+  if (left == null || right == null) return Number(left == null) - Number(right == null);
+  const order = typeof left === "number" && typeof right === "number"
+    ? left - right : String(left).localeCompare(String(right));
+  return sort.direction === "ascending" ? order : -order;
+}
+
 function Holdings({report}: {report: PortfolioDetail}) {
+  const [sort, setSort] = useState<HoldingSort | null>(null);
   const [ticker, setTicker] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -176,21 +290,22 @@ function Holdings({report}: {report: PortfolioDetail}) {
   const [performance, setPerformance] = useState("");
   const [level, setLevel] = useState("");
   const invalidRange = Boolean(from && to && from > to);
-  const latestTrade = new Map<string, string>();
+  const matchingTrades = new Set<string>();
   for (const entry of report.entries) {
     if (!entry.ticker || (entry.kind !== "buy" && entry.kind !== "sell")) continue;
     if ((side && entry.kind !== side) || (from && entry.trade_date < from) || (to && entry.trade_date > to)) continue;
-    if (entry.trade_date > (latestTrade.get(entry.ticker) ?? "")) latestTrade.set(entry.ticker, entry.trade_date);
+    matchingTrades.add(entry.ticker);
   }
   const search = ticker.trim().toUpperCase();
   const rows = report.holdings.filter(row => {
     if (invalidRange || !row.ticker.includes(search)) return false;
-    if ((from || to || side) && !latestTrade.has(row.ticker)) return false;
+    if ((from || to || side) && !matchingTrades.has(row.ticker)) return false;
     if (level && levelStatus(row) !== level) return false;
     const pnl = row.unrealized_pnl;
     const status = pnl == null ? "unpriced" : pnl > 0 ? "gain" : pnl < 0 ? "loss" : "flat";
     return !performance || performance === status;
   });
+  if (sort) rows.sort((a, b) => compareHoldings(a, b, sort));
   const shares = rows.reduce((total, row) => total + row.quantity, 0);
   function clear() {
     setTicker(""); setFrom(""); setTo(""); setSide(""); setPerformance(""); setLevel("");
@@ -210,15 +325,43 @@ function Holdings({report}: {report: PortfolioDetail}) {
       <label className="field">Price level<select value={level} onChange={e=>setLevel(e.target.value)}>
         <option value="">All levels</option>{["Stop-loss reached","Target reached","Monitoring","Awaiting price","No levels"].map(value=><option key={value}>{value}</option>)}</select></label>
       <Button type="button" variant="secondary" onClick={clear} disabled={!(ticker || from || to || side || performance || level)}>Clear filters</Button>
-      <p className={s.note}>Dates match trades in the selected period. Quantities show shares held today, valued at the latest stored close.</p>
+      <p className={s.note}>Dates filter trades. Holdings use Angel One prices when available and stored closes otherwise.</p>
       {invalidRange && <p className={s.error} role="alert">Choose an end date on or after the start date.</p>}
     </div>
-    <div className="table-scroll"><table><thead><tr><th>Stock</th><th>Latest matching trade</th><th>Quantity</th><th>Avg cost</th><th>Last close</th><th>Price date</th><th>Market value</th><th>Unrealized P&amp;L</th><th>Weight</th><th>Stop-loss</th><th>Target</th><th>Level at close</th><th>Manage levels</th></tr></thead>
-            <tbody>{rows.map(row=><tr key={row.ticker}><td><StockTicker ticker={row.ticker}/></td>
-              <td>{latestTrade.get(row.ticker) ?? "—"}</td><td>{row.quantity.toLocaleString("en-IN")}</td><td>{inr.format(row.average_cost)}</td><td>{amount(row.close)}</td><td>{row.price_date??"—"}</td>
-              <td>{amount(row.market_value)}</td><td className={(row.unrealized_pnl??0)>=0?s.up:s.down}>{row.unrealized_pnl==null?"—":signed(row.unrealized_pnl)}</td>
-              <td>{row.weight_pct==null?"—":<span className={s.weight}><i style={{width:pct(row.weight_pct)}}/>{pct(row.weight_pct)}</span>}</td>
-              <td>{amount(row.stop_loss ?? null)}</td><td>{amount(row.target ?? null)}</td><td>{levelStatus(row)}</td>
-              <td><HoldingLevelEditor portfolio={report.id} row={row}/></td></tr>)}</tbody></table>
+    <div className="table-scroll">
+      <table className={s.holdings}>
+        <thead><tr>
+          {holdingColumns.map(column => {
+            const direction = sort?.column === column ? sort.direction : undefined;
+            const Icon = direction === "ascending" ? ArrowUp : direction === "descending" ? ArrowDown : ArrowUpDown;
+            return <th key={column.label} scope="col" aria-sort={direction} title={column.title}>
+              <button type="button" className={s.sortHeader}
+                onClick={()=>setSort({column, direction:direction === "ascending" ? "descending" : "ascending"})}>
+                {column.label}<Icon size={13} aria-hidden="true"/>
+              </button>
+            </th>;
+          })}
+        </tr></thead>
+        <tbody>{rows.map(row=><tr key={row.ticker}>
+          <td><StockTicker ticker={row.ticker}/></td>
+          <td>
+            {row.buy_date ?? "—"}
+            {row.days_held != null && <span className="subtle"> ({row.days_held} {row.days_held === 1 ? "day" : "days"})</span>}
+          </td>
+          <td>{row.quantity.toLocaleString("en-IN",{maximumFractionDigits:6})}</td>
+          <td>{inr.format(row.average_cost)}</td>
+          <td>{amount(row.close)}</td>
+          <td className={pnlColor(row.unrealized_pnl)}>
+            {row.unrealized_pnl == null ? "—" : signed(row.unrealized_pnl)}
+            {row.unrealized_pnl != null && row.cost_basis > 0 && <> ({formatReturn(row.unrealized_pnl, row.cost_basis)})</>}
+          </td>
+          <td className={pnlColor(row.day_pnl)}>
+            {row.day_pnl == null ? "—" : signed(row.day_pnl)}
+            {row.day_return_pct != null && <> ({percentReturn.format(row.day_return_pct / 100)})</>}
+          </td>
+          <td><HoldingLevel level={row.stop_loss} row={row}/></td>
+          <td><HoldingLevel level={row.target} row={row}/><HoldingLevelEditor portfolio={report.id} row={row}/></td>
+        </tr>)}</tbody>
+      </table>
             {!rows.length && !invalidRange && <State>{report.holdings.length ? "No open holdings match these filters." : "No open holdings. Add cash, then record a buy."}</State>}</div></section>;
 }

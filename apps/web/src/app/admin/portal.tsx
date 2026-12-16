@@ -5,6 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 
 import { api } from "@/lib/api";
 
@@ -169,7 +170,8 @@ export function AdminPortal() {
 
     <header className={s.header}><div><p className="subtle">QUANTORA OPERATIONS · INDIA</p><h1>Administration</h1><p>Market data, pipeline runs and access controls in one workspace.</p></div>
 
-      <Button variant="secondary" onClick={()=>void client.invalidateQueries({queryKey:key})}>Refresh status</Button></header>
+      <div className={s.row}><Button variant="secondary" asChild><Link href="/strategies/builder">Strategy Builder</Link></Button>
+        <Button variant="secondary" onClick={()=>void client.invalidateQueries({queryKey:key})}>Refresh status</Button></div></header>
 
     <nav className={s.tabs} aria-label="Admin sections">{tabs.map(name=><button key={name} aria-current={tab===name?"page":undefined} onClick={()=>{setTab(name);setMessage("");write.reset();}}>{name}</button>)}</nav>
 

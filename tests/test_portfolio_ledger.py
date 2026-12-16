@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from stock_agents.engine.portfolio_ledger import LedgerError, calculate
+from stock_agents.engine.portfolio_ledger import LedgerError, calculate, daily_basis
 
 
 def row(index, day, kind, ticker=None, quantity=None, price=None, amount=None, fees=0):
@@ -20,6 +20,18 @@ def test_fifo_realized_and_remaining_basis():
     assert result["realized_pnl"] == Decimal("304")
     assert result["holdings"]["ABC"]["quantity"] == Decimal("8")
     assert result["holdings"]["ABC"]["cost_basis"] == Decimal("960")
+    lots = result["holdings"]["ABC"]["lots"]
+    assert lots[0].bought == date(2026, 1, 3)
+    assert daily_basis(lots, date(2026, 1, 4), 125) == 1000
+
+
+def test_daily_basis_uses_purchase_cost_for_new_shares_and_prior_close_for_older_shares():
+    entries = [row(1, 1, "deposit", amount=5000), row(2, 2, "buy", "ABC", 10, 100),
+               row(3, 3, "buy", "ABC", 2, 120, fees=2)]
+    lots = calculate(entries)["holdings"]["ABC"]["lots"]
+    assert daily_basis(lots, date(2026, 1, 3), 110) == 1342
+    assert daily_basis(lots, date(2026, 1, 3), None) is None
+    assert daily_basis(lots, date(2026, 1, 2), 110) is None
 
 
 def test_rejects_oversell_and_negative_cash_even_when_entries_arrive_out_of_order():
