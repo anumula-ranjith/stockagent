@@ -309,11 +309,16 @@ async def audit_history(user: AdminUser, session: Session, offset: int = Query(0
 
 @router.get("/crossover-email")
 async def crossover_email(user: AdminUser, session: Session):
-    from stock_agents.jobs.crossover_email import RECIPIENTS
+    from stock_agents.jobs.crossover_email import QUANT, QUANT_START, RECIPIENTS
+    from stock_agents.jobs.pipelines import market_calendar
 
+    today = datetime.now(TZ).date()
+    trading_days = await run_in_threadpool(market_calendar().valid_days, today - timedelta(days=31), today)
     rows = await session.execute(text("""
         WITH days AS (
-            SELECT trade_date FROM public.crossover_email_delivery
+            SELECT CAST(:latest AS date) AS trade_date
+            UNION SELECT trade_date FROM public.crossover_email_delivery
+            UNION SELECT trade_date FROM public.crossover_email_report
             UNION SELECT trade_date FROM public.angel_price_publication
             ORDER BY trade_date DESC LIMIT 30
         )
@@ -329,8 +334,10 @@ async def crossover_email(user: AdminUser, session: Session):
         LEFT JOIN public.crossover_email_delivery d USING (trade_date, recipient)
         LEFT JOIN public.crossover_email_preference p ON p.recipient=r.recipient
         LEFT JOIN public.crossover_email_report report ON report.trade_date=days.trade_date
+        WHERE r.recipient <> :quant OR days.trade_date >= :quant_start OR d.recipient IS NOT NULL
         ORDER BY days.trade_date DESC, r.recipient
-    """), {"recipients": list(RECIPIENTS)})
+    """), {"recipients": list(RECIPIENTS), "latest": trading_days[-1].date(),
+           "quant": QUANT, "quant_start": QUANT_START})
     return [dict(row) for row in rows.mappings()]
 
 class AccessAction(BaseModel):

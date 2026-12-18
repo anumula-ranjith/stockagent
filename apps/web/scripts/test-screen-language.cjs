@@ -26,7 +26,6 @@ assert.equal(query('Nifty500 EMA(9) crossed above EMA(21) today.').filters.sessi
 assert.equal(query('EMA9 > EMA21 in Nifty500').filters.ema_rule, 'above');
 assert.equal(query('Nifty50 EMA9 crossed below EMA21 today').filters.ema_rule, 'cross_down');
 assert.equal(query('Nifty500 EMA9 > EMA21 and RSI >= 60 and volume_ratio >= 1.5').filters.technical_rules[1].value, 1.5);
-assert.equal(query('SP500 EMA9 crossed above EMA21 today', true).filters.index_code, 'SP500');
 assert.equal(filters.defaultScreen.ema_rule, 'any');
 for (const text of ['EMA9 > EMA21 or RSI >= 60', 'EMA21 > EMA9', 'EMA9 > EMA21 yesterday',
   'EMA9 > EMA21; DROP TABLE stocks', 'EMA0 > EMA21', 'SP500 EMA9 > EMA21']) {

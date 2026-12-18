@@ -35,7 +35,6 @@ matplotlib>=3.8
 
 # Brokers / vendors. The sources/*.py modules import these lazily so tests do
 # not require them to be installed; install them when you need those sources.
-alpaca-py>=0.20
 # FactSet SDKs (package names may vary; see developer.factset.com):
 #   pip install fds.sdk.utils fds.sdk.FactSetFundamentals fds.sdk.FactSetEstimates \
 #               fds.sdk.FactSetPrices fds.sdk.FactSetOwnership fds.sdk.Symbology \

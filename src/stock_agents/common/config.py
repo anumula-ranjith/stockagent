@@ -81,9 +81,9 @@ def load_settings() -> Settings:
         raw=settings_raw,
         weights=weights_raw,
         paths=paths,
-        timezone=settings_raw.get("timezone", "America/New_York"),
+        timezone=settings_raw.get("timezone", "Asia/Kolkata"),
         market_calendar=settings_raw.get("market_calendar", "XNYS"),
-        exchange_suffix=settings_raw.get("exchange_suffix", ".US"),
+        exchange_suffix=settings_raw.get("exchange_suffix", ".NSE"),
         base_currency=settings_raw.get("base_currency", "USD"),
         universe_seed_csv=settings_raw.get("universe", {}).get(
             "seed_csv", "config/universe_seed.csv"

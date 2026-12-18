@@ -4,6 +4,7 @@ type Schemas = components["schemas"];
 export type User = Schemas["UserOut"];
 export type Health = Schemas["HealthOut"];
 export type UniverseRow = Schemas["UniverseRow"];
+export type NSEListing = UniverseRow & {official_close?: number | null; live_price?: number | null; live_time?: string | null; series?: string | null; last_trade?: string | null; technical_only?: boolean};
 export type PriceBar = Schemas["PriceBar"];
 export type NewsItem = Schemas["NewsItem"];
 export type ScoreRow = Schemas["AgentScoreRow"];
@@ -81,7 +82,7 @@ export async function refreshMarketRelease(signal: AbortSignal): Promise<boolean
 
 export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  if(!/^\/(us|company-news|company-description\/us|screener\/(?:market-status|technical-coverage)|me|admin|login|logout|signup|register|account|health|market-release|forgot-password|reset-password|verify-email|resend-verification|change-password)(\/|$)/.test(path.split('?')[0])){
+  if(!/^\/(company-news|screener\/(?:market-status|technical-coverage)|me|admin|login|logout|signup|register|account|health|market-release|forgot-password|reset-password|verify-email|resend-verification|change-password)(\/|$)/.test(path.split('?')[0])){
     const release=await pinnedMarketRelease();
     if(release)headers.set('X-Market-Release',release);
   }

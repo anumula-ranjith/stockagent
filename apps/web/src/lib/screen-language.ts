@@ -1,15 +1,14 @@
 import { marketDefaults, type ScreenFilters } from './screen-filters';
 export type CompiledScreen = {filters:ScreenFilters; explanation:string; formula:string};
 /** A bounded query language, not JavaScript/SQL evaluation or an LLM guess. */
-export function compileScreenQuery(input:string, us=false):CompiledScreen {
+export function compileScreenQuery(input:string):CompiledScreen {
   if(!input.trim() || input.length>1000) throw new Error('Enter a query of up to 1,000 characters.');
   let text=input.toLowerCase().replace(/\.(?=\s*$)/,'').replace(/[;,:?]/g,' ').replace(/\bema\s*\(\s*(\d+)\s*\)/g,'ema$1');
-  const filters={...marketDefaults(us),technical_rules:[]} as ScreenFilters;
-  const universes=[...text.matchAll(/\b(nifty\s*(?:500|200|100|50)|s\s*&\s*p\s*500|sp500)\b/g)];
+  const filters={...marketDefaults(),technical_rules:[]} as ScreenFilters;
+  const universes=[...text.matchAll(/\b(nifty\s*(?:500|200|100|50))\b/g)];
   if(universes.length>1) throw new Error('Choose one stock universe per query.');
   if(universes.length){
-    const index=universes[0][0].replace(/\s+/g,'').replace('s&p','sp').toUpperCase();
-    if((index==='SP500')!==us) throw new Error('Switch the stock market before querying this universe.');
+    const index=universes[0][0].replace(/\s+/g,'').toUpperCase();
     filters.index_code=index;text=text.replace(universes[0][0],' ');
   }
   const today=/\btoday\b/.test(text);

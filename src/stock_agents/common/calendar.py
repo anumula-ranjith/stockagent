@@ -1,4 +1,4 @@
-"""NYSE trading-day helpers."""
+"""NSE trading-day helpers."""
 
 from __future__ import annotations
 

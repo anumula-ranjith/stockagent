@@ -306,13 +306,13 @@ def desktop_tasks(now, logs, db):
             )
             continue
         for h in hours:
-            market = "us" if h < 12 else "india"
+            market = "india"
             name, desc = (
                 (
-                    "US closing prices",
-                    "Refresh US closes and IPO histories; catch up Indian technical indicators.",
+                    "India technical indicator catch-up",
+                    "Check for missing NSE technical indicators and refresh coverage.",
                 )
-                if market == "us"
+                if h < 12
                 else (
                     "Official India closes and rankings",
                     "Import the final NSE closes. Refresh Nifty 500 factors, rankings and 25 technical indicators.",
@@ -320,7 +320,7 @@ def desktop_tasks(now, logs, db):
             )
             report = max((logs / "price-coverage").glob(f"{market}-????-??-??.json"), default=None)
             at = status = None
-            if report:
+            if h >= 12 and report:
                 data = json.loads(report.read_text(encoding="utf-8-sig"))
                 at = data.get("checked_at")
                 status = (

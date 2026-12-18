@@ -42,14 +42,14 @@ def main() -> list[ProbeResult]:
 
     results: list[ProbeResult] = []
     with ApiClient(cfg) as api:
-        # Rolling consensus for NTM EPS on AAPL. The exact method names vary
+        # Rolling consensus for NTM EPS on RELIANCE. The exact method names vary
         # by SDK version; we try the common ones.
         try:
             cons = consensus_api.ConsensusApi(api)
             for method in ("get_consensus", "get_rolling_consensus"):
                 if hasattr(cons, method):
                     resp = getattr(cons, method)(
-                        ids=["AAPL-US"], metrics=["EPS"], periodicity="ANN", fiscal_period_start="0"
+                        ids=["RELIANCE-IN"], metrics=["EPS"], periodicity="ANN", fiscal_period_start="0"
                     )
                     out = resp.to_dict() if hasattr(resp, "to_dict") else resp
                     fx = save_fixture("factset", f"estimates_consensus_{method}", out)
@@ -77,7 +77,7 @@ def main() -> list[ProbeResult]:
             rat = rating_api.RatingApi(api)
             for method in ("get_rating_summary", "get_rating"):
                 if hasattr(rat, method):
-                    resp = getattr(rat, method)(ids=["AAPL-US"])
+                    resp = getattr(rat, method)(ids=["RELIANCE-IN"])
                     out = resp.to_dict() if hasattr(resp, "to_dict") else resp
                     fx = save_fixture("factset", f"estimates_rating_{method}", out)
                     results.append(

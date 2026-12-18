@@ -8,7 +8,7 @@ import issuerDescriptions from "./issuer-descriptions.json";
 type Description = {description: string; source: string; source_url?: string};
 const issuerProfiles: Record<string, Description> = issuerDescriptions;
 
-export function CompanyDescription({ticker, market, compact=false}: {ticker: string; market: "india" | "us"; compact?: boolean}) {
+export function CompanyDescription({ticker, market, compact=false}: {ticker: string; market: "india"; compact?: boolean}) {
   const [expanded,setExpanded]=useState(false);
   const [truncated,setTruncated]=useState(false);
   const excerpt=useRef<HTMLParagraphElement>(null);

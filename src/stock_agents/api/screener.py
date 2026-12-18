@@ -307,15 +307,15 @@ def heikin_ashi(opening: pd.DataFrame, high: pd.DataFrame, low: pd.DataFrame,
     return pd.DataFrame(bodies, index=close.index, columns=close.columns), ha_close
 
 
-def evaluate(h: History, q: Screen, *, us: bool = False) -> dict:
+def evaluate(h: History, q: Screen) -> dict:
     members = h.members
     group_codes = []
-    if q.index_code != ("SP500" if us else "NIFTY500"):
+    if q.index_code != "NIFTY500":
         group_codes.append(q.index_code)
     if q.cap:
-        group_codes.append(q.cap if us else CAP_INDEX[q.cap])
+        group_codes.append(CAP_INDEX[q.cap])
     if q.fo_only:
-        group_codes.append("US_OPTIONS" if us else "NSE_FO")
+        group_codes.append("NSE_FO")
     for code in group_codes:
         if code not in h.groups:
             raise HTTPException(503, f"Membership for {code} has not been loaded.")
@@ -333,7 +333,7 @@ def evaluate(h: History, q: Screen, *, us: bool = False) -> dict:
         technical_catalog=catalog(q),
         asof=session(0),
         members=len(members),
-        index_options={"SP500": "S&P 500"} if us else {"NIFTY500": "Nifty 500", **{
+        index_options={"NIFTY500": "Nifty 500", **{
             code: details[0] for code, details in INDEX_FILES.items() if code in h.groups
         }},
         industries=sorted(set(h.industries.values())),
@@ -349,8 +349,7 @@ def evaluate(h: History, q: Screen, *, us: bool = False) -> dict:
     if asof is None or members.empty:
         return result
     if q.session_scope == 'today':
-        from zoneinfo import ZoneInfo
-        today = datetime.now(ZoneInfo('America/New_York') if us else TZ).date()
+        today = datetime.now(TZ).date()
         if asof.date() != today:
             result['screen_notice'] = f'No stored price bars for today ({today.isoformat()}). Latest available session: {asof.date().isoformat()}. Previous-session crossovers are not shown as today’s signals.'
             return result
@@ -445,7 +444,7 @@ def evaluate(h: History, q: Screen, *, us: bool = False) -> dict:
         .round(4)
     )
     frame = frame.rename_axis("ticker").reset_index()
-    cap_by_ticker = {ticker: cap for cap, code in ((key, key if us else value) for key, value in CAP_INDEX.items())
+    cap_by_ticker = {ticker: cap for cap, code in CAP_INDEX.items()
                      for ticker in h.groups.get(code, set())}
     frame["cap"] = frame["ticker"].map(cap_by_ticker)
     frame["industry"] = frame["ticker"].map(h.industries)
@@ -544,12 +543,39 @@ def screen_snapshot(query: Screen) -> dict:
     return result
 
 
+def nse_stock_history(ticker: str, groups: dict[str, set[str]]) -> History:
+    from stock_agents.ingest.nse_stocks import append_live, history, live_quote
+    bars = append_live(history(ticker), live_quote(ticker))
+    if not bars:
+        raise HTTPException(404, "No traded NSE candles yet for this listing.")
+    frame = pd.DataFrame(bars)
+    frame.index = pd.to_datetime(frame.date)
+
+    def series(field):
+        return frame[field].astype(float).to_frame(name=ticker)
+
+    return History(pd.Index([], name="ticker"), series("close"), series("high"), series("low"),
+                   series("close"), open=series("open"), volume=series("volume"), groups=groups,
+                   latest_sources={ticker: "angel_one" if bars[-1].get("time") else "nse_bhavcopy"},
+                   latest_trades={ticker: pd.Timestamp(bars[-1]["time"])} if bars[-1].get("time") else {})
+
+
 @router.post("/screener/stock/{ticker}", response_model=StockIndicators)
 def stock_indicators(ticker: str, periods: Screen, _user: CurrentUser):
     history, _ = chart_history()
     ticker = ticker.upper()
-    if ticker not in history.raw.columns:
-        raise HTTPException(404, "No active listing for this ticker.")
+    if ticker in history.raw.columns and not history.raw.empty and pd.isna(history.raw[ticker].iloc[-1]):
+        history = cached_history()
+    if ticker not in history.raw.columns or history.raw.empty or pd.isna(history.raw[ticker].iloc[-1]):
+        history = nse_stock_history(ticker, history.groups)
+    else:
+        from stock_agents.ingest.nse_stocks import live_quote
+        quote = live_quote(ticker)
+        if quote:
+            if history.latest_sources.get(ticker) == "angel_one":
+                history = cached_history()
+            history, _ = overlay_quotes(history, {"trade_date": quote["date"], "payload": {
+                ticker: {**quote, "price": quote["close"]}}})
     single = replace(history, members=pd.Index([ticker], name="ticker"))
     filters = periods if isinstance(periods, Screen) else Screen(**periods.model_dump())
     unfiltered = filters.model_copy(update={"index_code": "NIFTY500", "industry": None, "cap": None,

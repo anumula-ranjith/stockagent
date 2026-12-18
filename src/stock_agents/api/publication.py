@@ -22,9 +22,6 @@ class PublishedMarket:
         # A dated operational report is published independently of the EOD generation.
         if path == "/screener/technical-coverage":
             return await self.app(scope,receive,send)
-        # US observations have their own provider timestamps and do not belong to an NSE release.
-        if path.startswith(('/us/', '/company-description/us/')):
-            return await self.app(scope,receive,send)
         headers=dict(scope['headers'])
         version=headers.get(b'x-market-release',b'').decode()
         # The news feed is collected intraday. Explicit release requests still

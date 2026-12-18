@@ -64,6 +64,11 @@ type Delivery = {
   paused: boolean; archived: boolean; attempted_at: string | null; sent_at: string | null; detail: string | null;
 };
 const deliveryLabel = {pending:"Awaiting send", sending:"Sending", sent:"Sent", failed:"Failed", unknown:"Unconfirmed"};
+function DeliveryBadge({row}:{row:Delivery}) {
+  const paused = row.paused && row.status === "pending";
+  const tone = {sent:"success", failed:"failed", unknown:"partial", sending:"running", pending:"pending"};
+  return <span className={s.badge} data-status={tone[row.status]}>{paused ? "Paused" : deliveryLabel[row.status]}</span>;
+}
 
 const tabs = ["Daily update","Technical strategies","Crossover email","Overview","Pipelines","Schedules","Data quality","Users","Audit"] as const;
 
@@ -165,6 +170,7 @@ export function AdminPortal() {
   if(!allowed)return <State error>Administrator access required. Your account cannot run pipelines or change system settings.</State>;
 
   const current=detail.data;
+  const reportDay = deliveries.data?.[0]?.trade_date;
 
   return <div className={s.root}>
 
@@ -198,18 +204,35 @@ export function AdminPortal() {
 
     {tab==="Technical strategies" && <TechnicalStrategies user={session.data.id}/>}
     {tab==="Crossover email" && <section className="surface">
-      <h2>Daily crossover email</h2>
-      <p>Combined Nifty 500 buy and sell report. Sent means the mail server accepted the message. Times are in IST.</p>
-      <h3>Recipients</h3>
+      <h2>Daily crossover email · 4:05 PM IST</h2>
+      <p>Nifty 500 buy and sell signals {reportDay && <>· {reportDay}</>} · Updates every 30 seconds</p>
+      <p className="subtle">Sent means the mail server accepted the report. One-off emails are excluded.</p>
       {preferences.isError && <State error>Unable to load recipient settings.</State>}
-      {preferences.data?.map(person=><p key={person.recipient}>
-        <strong>{person.recipient}</strong> · {person.paused ? "Paused" : "Active"}{" "}
+      {preferences.isLoading && <State>Loading recipients…</State>}
+      <div className={s.mailGrid} aria-live="polite">
+      {preferences.data?.map(person=>{
+        const row = deliveries.data?.find(item=>item.trade_date===reportDay && item.recipient===person.recipient);
+        const name = person.recipient.split("@")[0].split(".")[0];
+        return <article className={s.mailCard} key={person.recipient}>
+        <div className={s.row}><h3>{name.charAt(0).toUpperCase()+name.slice(1)}</h3>
+          {deliveries.isError ? "Status unavailable" : row ? <DeliveryBadge row={row}/> : deliveries.isLoading ? "Loading…" : "No record"}
+        </div>
+        <div className="subtle">{person.recipient}</div>
+        {!deliveries.isError && row && <>
+          <strong>Sent (IST) · {format(row.sent_at)}</strong>
+          {row.status!=="sent" && row.attempted_at && <div>Last attempt (IST) · {format(row.attempted_at)}</div>}
+          {row.status==="failed" && <div role="alert" className={s.error}>{row.detail || "Email failed. Check the mail server."}</div>}
+          {row.status==="unknown" && <div className={s.warning}>{row.detail || "Verify delivery with the mail provider before retrying."}</div>}
+        </>}
+        <div className={s.row}><span>Schedule · {person.paused ? "Paused" : "Active"}</span>
         <Button variant="secondary" disabled={write.isPending} onClick={()=>{
           const action = person.paused ? "Resume" : "Pause";
           if (window.confirm(action + " daily reports for " + person.recipient + "?"))
             write.mutate({path:"/admin/crossover-email/preference",body:{recipient:person.recipient,paused:!person.paused}});
         }}>{person.paused ? "Resume emails" : "Pause emails"}</Button>
-      </p>)}
+        </div></article>;
+      })}
+      </div>
       <h3>Delivery history</h3>
       {deliveries.isError && <State error>Could not load delivery history. Use Refresh status to try again.</State>}
       {deliveries.isLoading && <State>Loading delivery history…</State>}
@@ -217,7 +240,7 @@ export function AdminPortal() {
       {!!deliveries.data?.length && <div className="table-scroll"><table>
         <thead><tr>{["Trading session","Recipient","Status","Last attempt (IST)","Sent (IST)","Details","Action"].map(h=><th key={h}>{h}</th>)}</tr></thead>
         <tbody>{deliveries.data.map(row=><tr key={row.trade_date + row.recipient}>
-          <td>{row.trade_date}</td><td>{row.recipient}</td><td><strong>{row.paused && row.status === "pending" ? "Paused" : deliveryLabel[row.status]}</strong></td>
+          <td>{row.trade_date}</td><td>{row.recipient}</td><td><DeliveryBadge row={row}/></td>
           <td>{format(row.attempted_at)}</td><td>{format(row.sent_at)}</td>
           <td>{row.detail ?? (row.status === "unknown" ? "Verify delivery with the mail provider." : "—")}</td>
           <td>{row.status === "failed" && (row.archived ?

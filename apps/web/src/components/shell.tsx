@@ -10,7 +10,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { rankingQuery } from "@/lib/ranking-query";
 import { api } from "@/lib/api";
 import { useSession, usesClerk } from "./providers";
-import { MarketSelect } from "./market-select";
 import { Button } from "./ui/button";
 
 const ClerkSignOut = dynamic(() => import("./clerk-sign-out"), { ssr: false });
@@ -75,7 +74,7 @@ export function Header() {
           : <Button variant="primary" asChild><Link href={"/login?next=" + encodeURIComponent(pathname)}>Sign in</Link></Button>}
         <button className="icon-button menu-toggle" type="button" aria-label={menu ? "Close navigation" : "Open navigation"}
           aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={21}/> : <Menu size={21}/>}</button>
-        <MarketSelect/>
+        <span aria-label="Stock market: India">India</span>
       </div>
       {sessionError && <p role="status" className="header-error">Sign-out failed. Try again.</p>}
     </div>

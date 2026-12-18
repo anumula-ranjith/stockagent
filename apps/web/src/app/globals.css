@@ -345,15 +345,15 @@ td a:hover { color:var(--accent); }
 .filters { display:grid; gap:14px; grid-template-columns:minmax(200px,2fr) minmax(160px,1fr); padding:16px 20px; }
 
 /* Shared interaction states for market navigation and segmented controls. */
-.segmented-controls, .tabs, .us-tabs {
+.segmented-controls, .tabs {
   display:inline-flex; align-items:center; gap:4px;
   width:fit-content; max-width:100%; min-width:0;
   padding:5px; border:1px solid var(--line); border-radius:16px;
   background:var(--soft); overflow-x:auto; scrollbar-width:thin;
   font-variant-numeric:tabular-nums;
 }
-:is(.segmented-controls, .tabs, .us-tabs) > button,
-:is(.main-nav, .section-links, .us-header nav) > a {
+:is(.segmented-controls, .tabs) > button,
+:is(.main-nav, .section-links) > a {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
   flex:none; min-height:32px; padding:6px 12px; border:1px solid transparent;
   border-radius:12px; background:transparent; color:var(--ink-soft);
@@ -361,7 +361,7 @@ td a:hover { color:var(--accent); }
   transition:background-color .18s ease, color .18s ease, border-color .18s ease,
              box-shadow .18s ease, translate .16s var(--ease-out), scale .12s var(--ease-out);
 }
-:is(.segmented-controls, .tabs, .us-tabs, .main-nav, .us-header nav)
+:is(.segmented-controls, .tabs, .main-nav)
   > :is([aria-current="page"], [aria-pressed="true"]) {
   background-color:var(--accent-soft); color:var(--ink);
   border-color:color-mix(in srgb, var(--accent) 48%, var(--line));
@@ -369,7 +369,7 @@ td a:hover { color:var(--accent); }
              0 2px 5px color-mix(in srgb, var(--accent) 13%, transparent);
 }
 @media (hover:hover) {
-  :is(.segmented-controls, .tabs, .us-tabs, .main-nav, .section-links, .us-header nav)
+  :is(.segmented-controls, .tabs, .main-nav, .section-links)
     > :is(a,button:enabled):hover {
     color:var(--ink); background-color:color-mix(in srgb, var(--accent) 14%, var(--panel));
     border-color:color-mix(in srgb, var(--accent) 38%, var(--line));
@@ -377,14 +377,14 @@ td a:hover { color:var(--accent); }
 }
 @media (prefers-reduced-motion:no-preference) {
   @media (hover:hover) and (pointer:fine) {
-    :is(.button, .icon-button, .segmented-controls > button, .tabs > button, .us-tabs > button,
-        .main-nav > a, .section-links > a, .us-header nav > a):not(:disabled):hover { translate:0 -1px; }
+    :is(.button, .icon-button, .segmented-controls > button, .tabs > button,
+        .main-nav > a, .section-links > a):not(:disabled):hover { translate:0 -1px; }
   }
-  :is(button:enabled, .button, .main-nav > a, .section-links > a, .us-header nav > a):active {
+  :is(button:enabled, .button, .main-nav > a, .section-links > a):active {
     scale:.97; translate:0 0;
   }
 }
-:is(button, .button, .main-nav a, .section-links a, .us-header nav a):focus-visible {
+:is(button, .button, .main-nav a, .section-links a):focus-visible {
   outline:2px solid var(--accent); outline-offset:2px;
 }
 

@@ -37,7 +37,7 @@ export function Providers({ children }: { children: ReactNode }) {
           // Drop old results together, including inactive tabs and in-flight responses.
           await client.resetQueries({predicate: query => {
             const key = String(query.queryKey[0]);
-            return !key.startsWith("us-") && !["session", "admin", "screener-market-status"].includes(key);
+            return !["session", "admin", "screener-market-status"].includes(key);
           }});
         }
       } catch {

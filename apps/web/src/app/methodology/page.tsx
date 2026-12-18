@@ -17,7 +17,7 @@ export default function MethodologyPage() {
       </nav>
       <article className="method-content">
         <section id="universe"><h2 className="section-title">Universe and scoring</h2>
-          <p>The screener uses active constituents in the locally recorded official Nifty 500 membership. The wider stock directory also includes NSE derivatives names. The four-agent dashboard ranks eligible constituents using the observations available for the chosen date.</p>
+          <p>The screener uses active constituents in the locally recorded official Nifty 500 membership. Stocks also covers NSE main-board and SME equities. Additional listings use unadjusted NSE candles matched by ISIN, so splits and other corporate actions can affect their indicators. The four-agent dashboard ranks eligible constituents using the observations available for the chosen date.</p>
         </section>
         <section id="agents"><h2 className="section-title">The four agents</h2>
           <h3>Technical</h3><p>Price trends combine trailing returns, annualized volatility, moving averages, and RSI.</p>
@@ -42,7 +42,7 @@ export default function MethodologyPage() {
         <section id="sources"><h2 className="section-title">Data sources</h2>
           <ul><li>EODHD supplies NSE prices, corporate actions, headlines, and sentiment where available.</li>
             <li>FactSet access is licensed. Rankings and backtest reports require sign-in.</li>
-            <li>FRED supports optional cross-market research. Alpaca Paper is a separate execution sandbox for US equities.</li></ul>
+            <li>FRED supports optional cross-market research.</li></ul>
         </section>
       </article>
     </div>

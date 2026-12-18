@@ -11,11 +11,11 @@ export function TickerPicker({ value, onChange, readOnly = false, required = fal
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const universe = useQuery({queryKey:["universe"],queryFn:({signal})=>api<UniverseRow[]>("/universe",{signal}),staleTime:5*60_000});
+  const universe = useQuery({queryKey:["nse-directory"],queryFn:({signal})=>api<UniverseRow[]>("/universe?all_nse=true",{signal}),staleTime:5*60_000});
   const matches = useMemo(() => {
     const term = value.trim().toLowerCase();
     if (!term || readOnly) return [];
-    return (universe.data??[]).filter(row => row.ticker.toLowerCase().includes(term) || row.symbol?.toLowerCase().includes(term))
+    return (universe.data??[]).filter(row => row.ticker.toLowerCase().includes(term) || row.symbol?.toLowerCase().includes(term) || row.company_name?.toLowerCase().includes(term))
       .sort((a,b) => Number(!a.ticker.toLowerCase().startsWith(term))-Number(!b.ticker.toLowerCase().startsWith(term)) || a.ticker.localeCompare(b.ticker))
       .slice(0,8);
   },[universe.data,value,readOnly]);
@@ -33,13 +33,13 @@ export function TickerPicker({ value, onChange, readOnly = false, required = fal
     <input id={id} required={required} readOnly={readOnly} role="combobox" aria-autocomplete="list"
       aria-expanded={visible} aria-controls={visible?`${id}-options`:undefined}
       aria-activedescendant={visible?`${id}-option-${active}`:undefined}
-      autoComplete="off" placeholder="Search ticker or exchange symbol" value={value}
+      autoComplete="off" placeholder="Search company or NSE ticker" value={value}
       onFocus={()=>setOpen(true)} onBlur={()=>setOpen(false)} onKeyDown={keyDown}
       onChange={event=>{onChange(event.target.value.toUpperCase());setActive(0);setOpen(true);}}/>
     {visible && <ul id={`${id}-options`} className={s.options} role="listbox" aria-label="Matching NSE tickers">
       {matches.map((row,index)=><li key={row.ticker} id={`${id}-option-${index}`} role="option" aria-selected={index===active}>
         <button type="button" className={index===active?s.active:undefined} onMouseDown={event=>event.preventDefault()}
-          onClick={()=>select(row.ticker)}><strong>{row.ticker}</strong><span>{row.symbol}{row.sector?` · ${row.sector}`:""}</span></button>
+          onClick={()=>select(row.ticker)}><strong>{row.ticker}</strong><span>{row.company_name ?? row.symbol}{row.sector?` · ${row.sector}`:""}</span></button>
       </li>)}
     </ul>}
     {universe.isError && !readOnly && <small className={s.hint}>Ticker suggestions are unavailable. You can still enter a ticker.</small>}

@@ -19,14 +19,11 @@ type Indicator = keyof Visibility;
 const preferenceKey = "quantora.chart.indicators.v1";
 const signedRupees = new Intl.NumberFormat("en-IN", {style: "currency", currency: "INR", signDisplay: "exceptZero"});
 const signedPercent = new Intl.NumberFormat("en-IN", {style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2});
-const shareFormats = {
-  INR: new Intl.NumberFormat("en-IN", {notation: "compact", maximumFractionDigits: 2}),
-  USD: new Intl.NumberFormat("en-US", {notation: "compact", maximumFractionDigits: 2}),
-};
+const shareFormat = new Intl.NumberFormat("en-IN", {notation: "compact", maximumFractionDigits: 2});
 
-function DailyBarReadout({bar, previousClose, currency}: {currency: "INR" | "USD"; bar: PriceBar; previousClose?: number | null}) {
-  const priceFormat = currency === "USD" ? new Intl.NumberFormat("en-US", {style:"currency",currency}) : rupees;
-  const changeFormat = currency === "USD" ? new Intl.NumberFormat("en-US", {style:"currency",currency,signDisplay:"exceptZero"}) : signedRupees;
+function DailyBarReadout({bar, previousClose}: { bar: PriceBar; previousClose?: number | null}) {
+  const priceFormat = rupees;
+  const changeFormat = signedRupees;
   const change = bar.close != null && previousClose != null ? bar.close - previousClose : null;
   const fraction = change != null && previousClose != null && previousClose > 0 ? change / previousClose : null;
   return <div className="daily-bar-readout" role="group" aria-label="Daily candle values">
@@ -40,8 +37,8 @@ function DailyBarReadout({bar, previousClose, currency}: {currency: "INR" | "USD
           {change == null ? "—" : changeFormat.format(change)}{fraction != null && ` (${signedPercent.format(fraction)})`}
         </dd>
       </div>
-      <div title={bar.volume == null ? "Volume" : `Volume · ${bar.volume.toLocaleString(currency === "INR" ? "en-IN" : "en-US")} shares`}>
-        <dt className="sr-only">Volume</dt><dd>{bar.volume == null ? "—" : shareFormats[currency].format(bar.volume)}</dd>
+      <div title={bar.volume == null ? "Volume" : `Volume · ${bar.volume.toLocaleString("en-IN")} shares`}>
+        <dt className="sr-only">Volume</dt><dd>{bar.volume == null ? "—" : shareFormat.format(bar.volume)}</dd>
       </div>
     </dl>
   </div>;
@@ -117,8 +114,8 @@ function markers(events: Cross[], selected: UTCTimestamp | undefined, rule: Char
   });
 }
 
-export default function PriceChart({prices, periods, rules, days, currency = "INR"}: {
-  prices: PriceBar[]; periods: Periods; rules: ChartRules; days: number; currency?: "INR" | "USD";
+export default function PriceChart({prices, periods, rules, days}: {
+  prices: PriceBar[]; periods: Periods; rules: ChartRules; days: number;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [hoverTime, setHoverTime] = useState<UTCTimestamp | null>(null);
@@ -197,7 +194,7 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
       layout: {background: {type: ColorType.Solid, color: color("--panel")}, textColor: color("--muted"), fontFamily: css.fontFamily, attributionLogo: true, panes: {separatorColor: color("--line")}},
       grid: {vertLines: {visible: false}, horzLines: {color: color("--line")}},
       timeScale: {borderColor: color("--line")}, rightPriceScale: {borderColor: color("--line")},
-      localization: {priceFormatter: (price: number) => price.toLocaleString(currency === "USD" ? "en-US" : "en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2})}});
+      localization: {priceFormatter: (price: number) => price.toLocaleString("en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2})}});
     const price = chart.addSeries(CandlestickSeries, {upColor: color("--long"), downColor: color("--short"), borderVisible: false,
       wickUpColor: color("--long"), wickDownColor: color("--short")});
     price.setData(data.candles);
@@ -276,7 +273,7 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
     };
     chart.timeScale().fitContent();
     return () => { applyVisibility.current = null; chart.remove(); };
-  }, [data, resolvedTheme, currency]);
+  }, [data, resolvedTheme]);
 
   useEffect(() => { applyVisibility.current?.(visible); }, [visible, data, resolvedTheme]);
   useEffect(() => {
@@ -294,7 +291,7 @@ export default function PriceChart({prices, periods, rules, days, currency = "IN
   const latest = data.candles.at(-1);
   const bar = (hoverTime != null && data.bars.get(hoverTime)) || (latest && data.bars.get(latest.time));
   return bar ? <div className="indicator-chart-wrap">
-    <DailyBarReadout currency={currency} bar={bar} previousClose={data.previousCloses.get(bar.date)}/>
+    <DailyBarReadout bar={bar} previousClose={data.previousCloses.get(bar.date)}/>
     <div className="indicator-legend" role="group" aria-label="Chart indicator visibility">
       {controls.map(([key, label, swatch]) => {
         const Icon = visible[key] ? Eye : EyeOff;

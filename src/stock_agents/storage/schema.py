@@ -247,7 +247,7 @@ SHORT_INTEREST = Table(
         short_shares   BIGINT,
         short_pct_float DOUBLE,
         days_to_cover  DOUBLE,
-        known_date     DATE NOT NULL,    -- FINRA publication date
+        known_date     DATE NOT NULL,    -- source publication date
         source         VARCHAR NOT NULL,
         PRIMARY KEY (ticker, settlement_date, source)
     )""",

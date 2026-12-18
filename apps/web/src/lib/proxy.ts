@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { isIP } from "node:net";
 
 const origin = new URL(process.env.API_ORIGIN || "http://127.0.0.1:8701");
-const reads = /^(market-release|company-description\/(?:india|us)\/[^/]+|market-signals\/[^/]+|company-news(?:\/(?:companies|latest|export\.csv))?|market-feed\/portfolio\/[^/]+\/quotes|market-feed\/provisional\/[^/]+|market-feed\/stock\/[^/]+\/(?:quote|candles|derivatives)|admin\/(?:technical-strategies|angel-one(?:\/scheduled-runs)?|crossover-email(?:\/preferences)?|factor-coverage|overview|runs(?:\/[0-9a-f-]+)?|schedules|scheduled-tasks|quality|users|audit)|screener\/(?:market-status|technical-coverage)|health|me|universe|combine|ranker\/(?:snapshot|latest)|backtest\/latest|(?:prices|news|news-status|scores|agents|sentiment|jobs|stock-memberships|stock-profile)\/[^/]+|portfolios(?:\/[^/]+)?|watchlists(?:\/[^/]+)?|brokers\/angel-one\/snapshot)$/;
+const reads = /^(market-release|company-description\/india\/[^/]+|market-signals\/[^/]+|company-news(?:\/(?:companies|latest|export\.csv))?|market-feed\/portfolio\/[^/]+\/quotes|market-feed\/provisional\/[^/]+|market-feed\/stock\/[^/]+\/(?:quote|candles|derivatives)|admin\/(?:technical-strategies|angel-one(?:\/scheduled-runs)?|crossover-email(?:\/preferences)?|factor-coverage|overview|runs(?:\/[0-9a-f-]+)?|schedules|scheduled-tasks|quality|users|audit)|screener\/(?:market-status|technical-coverage)|health|me|universe|combine|ranker\/(?:snapshot|latest)|backtest\/latest|(?:prices|news|news-status|scores|agents|sentiment|jobs|stock-memberships|stock-profile)\/[^/]+|portfolios(?:\/[^/]+)?|watchlists(?:\/[^/]+)?|brokers\/angel-one\/snapshot)$/;
 const writes = /^(market-feed\/subscribe\/[^/]+|market-feed\/(?:watchlist|portfolio)\/[0-9a-f-]+|admin\/(?:technical-strategies|angel-one\/connect|runs(?:\/[0-9a-f-]+\/(?:retry|cancel))?|schedules\/(?:morning|evening)|users\/[0-9a-f-]+\/(?:role|access)|crossover-email\/(?:preference|retry))|stock-memberships\/[^/]+\/watchlists|login|logout|signup|register|verify-email|account\/username|resend-verification|forgot-password|reset-password|change-password|backtest\/run|screener\/(?:run|export|email)|ranker\/(?:snapshot|backtest)|(?:ranker|screener)\/stock\/[^/]+|portfolios(?:\/[^/]+(?:\/(?:entries(?:\/[^/]+)?|levels))?)?|watchlists(?:\/[^/]+(?:\/items\/[^/]+)?)?|brokers\/angel-one\/(?:sync|snapshot))$/;
 
 export async function proxy(request: NextRequest, segments: string[], operations = false) {
@@ -11,14 +11,13 @@ export async function proxy(request: NextRequest, segments: string[], operations
   }
   const path = segments.map(encodeURIComponent).join("/");
   const read = request.method === "GET" || request.method === "HEAD";
-  const usMarket = read ? /^us\/(?:market|watchlist|news|stock\/[A-Z0-9.-]{1,15}\/(?:candles|news|options|agents|highlights))$/.test(path) : (request.method === "POST" && (path === "us/subscribe" || path === "us/screener/run" || /^us\/indicators\/[A-Z0-9.-]{1,15}$/.test(path))) || (["PUT","DELETE"].includes(request.method) && /^us\/watchlist\/[A-Z0-9.-]{1,15}$/.test(path));
   const dailyPicks = read ? /^ranker\/daily-picks(?:\/\d{4}-\d{2}-\d{2})?$/.test(path)
     : (request.method === "POST" && path === "ranker/daily-picks")
       || (["PUT","DELETE"].includes(request.method) && path === "ranker/daily-picks/schedule");
   const strategies = read ? /^strategies(?:\/crossover-backtest|\/[0-9a-f-]+\/(?:history|crossovers|sessions)|\/portfolio\/[0-9a-f-]+)?$/.test(path)
     : (request.method === "POST" && /^strategies(?:\/(?:preview|histogram-(?:buy|sell))|\/[0-9a-f-]+\/(?:run|email|actions))?$/.test(path))
       || (request.method === "PUT" && /^strategies\/[0-9a-f-]+(?:\/daily-alert-recipients)?$/.test(path));
-  if (!operations && !usMarket && !dailyPicks && !strategies && !(read ? reads : writes).test(path)) {
+  if (!operations && !dailyPicks && !strategies && !(read ? reads : writes).test(path)) {
     return new Response(null, { status: 404 });
   }
   if (operations && !read && request.method !== "POST") {
@@ -38,9 +37,12 @@ export async function proxy(request: NextRequest, segments: string[], operations
     return Response.json({ detail: "Browser request verification failed" }, { status: 403 });
   }
 
-  const upstreamOrigin = path === "us/screener/run" ? process.env.US_SCREENER_API_ORIGIN || origin : origin;
-  const panelOrigin = usMarket && path.endsWith("/agents") ? process.env.US_AGENT_API_ORIGIN : undefined;
-  const destination = new URL(operations ? `/_admin/rq/${path}` : `/${path}`, panelOrigin || upstreamOrigin);
+  const stockOrigin = process.env.NODE_ENV === "development" && !operations &&
+    ((path === "universe" && request.nextUrl.searchParams.get("all_nse") === "true") ||
+      path.startsWith("prices/") || path.startsWith("screener/stock/") ||
+      /^(portfolios|watchlists|stock-memberships|market-feed\/portfolio)(\/|$)/.test(path))
+    ? process.env.NSE_STOCK_API_ORIGIN : undefined;
+  const destination = new URL(operations ? `/_admin/rq/${path}` : `/${path}`, stockOrigin || origin);
   destination.search = request.nextUrl.search;
   const headers = new Headers();
   for (const name of ["content-type", "x-stock-agents-request", "x-bootstrap-signup-token", "x-requested-with",
@@ -67,14 +69,25 @@ export async function proxy(request: NextRequest, segments: string[], operations
 
   let upstream: Response;
   try {
-    upstream = await fetch(destination, {
+    const options: RequestInit = {
       method: request.method,
       headers,
       body: read ? undefined : await request.text(),
       cache: "no-store",
       redirect: "manual",
       signal: AbortSignal.timeout(strategies || path === "admin/technical-strategies" ? 240000 : dailyPicks ? 90000 : path === "brokers/angel-one/sync" ? 45000 : 30000),
-    });
+    };
+    try {
+      upstream = await fetch(destination, options);
+    } catch (error) {
+      // Retry a write only when the connection never opened. Never replay a
+      // paper trade if the first server could have received it.
+      const refused = (error as {cause?: {code?: string}})?.cause?.code === "ECONNREFUSED";
+      if (!stockOrigin || (!read && !refused) || options.signal?.aborted) throw error;
+      const fallback = new URL(destination.pathname + destination.search, origin);
+      if (browserOrigin) headers.set("origin", fallback.origin);
+      upstream = await fetch(fallback, options);
+    }
   } catch {
     return Response.json({ detail: "The research API is unavailable" }, {
       status: 503, headers: { "Cache-Control": "private, no-store" },

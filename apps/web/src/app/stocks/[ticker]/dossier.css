@@ -93,7 +93,7 @@ body:has(.dossier){background:#f4f6fa}
 .dark .dossier{--canvas:#152238;--card:#192941;--ink:#eff5ff;--ink-2:#c5d3e5;--ink-3:#a7b7ce;--line:#32445b;--line-soft:#293a51;--up-soft:#173e35;--down-soft:#482c35}.dark body:has(.dossier){background:#101d30}.dark .dossier .hero{background:var(--card)}
 
 /* Desktop measurements from the supplied stock-detail reference. */
-body:has(.dossier) :is(.topbar,.us-header,.footer) .shell {width:min(1192px,calc(100% - 48px));font-family:"Plus Jakarta Sans",sans-serif}
+body:has(.dossier) :is(.topbar,.footer) .shell {width:min(1192px,calc(100% - 48px));font-family:"Plus Jakarta Sans",sans-serif}
 body:has(.dossier) .topbar-inner {min-height:62px}
 .dossier .dossierBody {gap:18px}
 .dossier .hero {margin-bottom:8px}

@@ -11,26 +11,25 @@ import styles from "./stock-indicators.module.css";
 
 type Report = components["schemas"]["StockIndicators"];
 type Reading = [string, string];
-const usd = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"});
-const numbers = {us:new Intl.NumberFormat("en-US", {maximumFractionDigits:2}), india:new Intl.NumberFormat("en-IN", {maximumFractionDigits:2})};
+const numbers = new Intl.NumberFormat("en-IN", {maximumFractionDigits:2});
 function cross(event: string | null, date: string | null) {
   if (!event || !date) return "Unavailable";
   const label = event === "up" ? "Crossed above" : event === "down" ? "Crossed below" : "No crossover";
   return label + " · " + dateLabel(date);
 }
 
-export function StockIndicators({ticker, periods, screen, market = "india"}: {ticker: string; periods: Periods; screen?: ScreenFilters; market?: "india" | "us"}) {
+export function StockIndicators({ticker, periods, screen}: {ticker: string; periods: Periods; screen?: ScreenFilters}) {
   function format(value: number | null | undefined, unit = "") {
     if (value == null || !Number.isFinite(value)) return "Unavailable";
-    return unit === "price" ? (market === "us" ? usd : rupees).format(value) : numbers[market].format(value) + unit;
+    return unit === "price" ? rupees.format(value) : numbers.format(value) + unit;
   }
   const settings = screen ?? defaultScreen;
   const parameters = {...periods, sma_period: settings.sma_period, rsi_period: settings.rsi_period,
     atr_period: settings.atr_period, adx_period: settings.adx_period, bb_period: settings.bb_period,
     bb_std: settings.bb_std, stoch_period: settings.stoch_period, stoch_smooth: settings.stoch_smooth,
     roc_period: settings.roc_period, volume_period: settings.volume_period};
-  const query = useQuery({queryKey: ["stock-indicators", market, ticker, parameters],
-    queryFn: ({signal}) => api<Report>((market === "us" ? "/us/indicators/" : "/screener/stock/") + encodeURIComponent(ticker), {
+  const query = useQuery({refetchInterval: 300000, queryKey: ["stock-indicators", ticker, parameters],
+    queryFn: ({signal}) => api<Report>("/screener/stock/" + encodeURIComponent(ticker), {
       method: "POST", signal, body: JSON.stringify(parameters),
     })});
   const report = query.data;

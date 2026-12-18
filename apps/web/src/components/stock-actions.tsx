@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { inr, signed, type PortfolioDetail } from "@/lib/personal-types";
 import { useSession } from "@/components/providers";
+import { PaperPrice } from "./paper-price";
 import styles from "./save-stock.module.css";
 
 type Destination = "watchlist" | "portfolio";
@@ -205,6 +206,7 @@ function SaveDialog({ ticker, destination, dismiss }: { ticker: string; destinat
           <label className="field">Trade date<input type="date" name="date" value={trade.date} onChange={e => setTrade({...trade, date:e.target.value})} max={today} required/></label>
           <label className="field">Shares<input type="number" name="quantity" value={trade.quantity} onChange={e => setTrade({...trade, quantity:e.target.value})} min="0.000001" step="any" required/></label>
           <label className="field">Price per share · ₹<input type="number" name="price" value={trade.price} onChange={e => setTrade({...trade, price:e.target.value})} min="0.0001" step="any" required/></label>
+          {trade.date===today && <PaperPrice ticker={ticker} onSelect={price=>setTrade({...trade,price})}/>}
           <label className="field">Fees · ₹<input type="number" name="fees" value={trade.fees} onChange={e => setTrade({...trade, fees:e.target.value})} min="0" step="any"/></label>
           <section className={styles.positions} aria-label="Trade preview">
             <strong>Available cash · {cash == null ? "—" : inr.format(cash)}</strong>

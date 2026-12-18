@@ -1,13 +1,13 @@
 """Probe the EODHD endpoints the ingest layer will depend on.
 
 Endpoints probed (one ticker, one date, saved to tests/fixtures/):
-  - /eod/AAPL.US                          daily OHLCV + adjusted close
-  - /eod-bulk-last-day/US                 bulk-EOD slice
-  - /splits/AAPL.US                       splits
-  - /div/AAPL.US                          dividends
-  - /fundamentals/AAPL.US                 EODHD fundamentals snapshot (fallback)
-  - /news?s=AAPL.US                       news (includes polarity)
-  - /sentiments?s=AAPL.US                 aggregated daily sentiment
+  - /eod/RELIANCE.NSE                          daily OHLCV + adjusted close
+  - /eod-bulk-last-day/NSE                 bulk-EOD slice
+  - /splits/RELIANCE.NSE                       splits
+  - /div/RELIANCE.NSE                          dividends
+  - /fundamentals/RELIANCE.NSE                 EODHD fundamentals snapshot (fallback)
+  - /news?s=RELIANCE.NSE                       news (includes polarity)
+  - /sentiments?s=RELIANCE.NSE                 aggregated daily sentiment
   - /calendar/earnings                    upcoming earnings calendar
 
 Run:

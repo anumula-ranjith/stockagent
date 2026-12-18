@@ -1,6 +1,6 @@
 """Probe FactSet Fundamentals.
 
-Resolves the list of available metrics and pulls one period for AAPL. The real
+Resolves the list of available metrics and pulls one period for RELIANCE. The real
 package is `fds.sdk.FactSetFundamentals`.
 
 Install:
@@ -64,12 +64,12 @@ def main() -> list[ProbeResult]:
                 ProbeResult("factset", "fundamentals/metrics", "error", note=str(e)[:200])
             )
 
-        # ---- sample fundamentals pull for AAPL ----------------------------
+        # ---- sample fundamentals pull for RELIANCE ----------------------------
         try:
             fapi = fact_set_fundamentals_api.FactSetFundamentalsApi(api)
             req = FundamentalsRequest(
                 data=FundamentalRequest(
-                    ids=["AAPL-US"],
+                    ids=["RELIANCE-IN"],
                     metrics=["FF_SALES", "FF_NET_INC", "FF_EPS"],
                     periodicity="QTR",
                     fiscal_period={"start": "-4", "end": "0"},

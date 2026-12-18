@@ -365,21 +365,16 @@ def _saved_descriptions(path: Path, modified: int) -> dict:
 
 
 @router.get("/company-description/{market}/{ticker}")
-def company_description(market: Literal["india", "us"], ticker: str, _user: CurrentUser, include_source: bool = False) -> str | dict | None:
+def company_description(market: Literal["india"], ticker: str, _user: CurrentUser, include_source: bool = False) -> str | dict | None:
     ticker = ticker.strip().upper()
-    if market == "us":
-        from stock_agents.api.us_market import validate
-        validate(ticker)
-        symbol = ticker + ".US"
-    else:
-        with connect(read_only=True) as db:
-            identity = db.execute("SELECT eodhd_symbol,isin FROM symbology WHERE ticker=?", [ticker]).first()
-        symbol = identity[0] if identity else None
-        path = load_settings().paths.raw_dir / "eodhd" / "company-descriptions.json"
-        if identity and path.is_file():
-            entry = _saved_descriptions(path, path.stat().st_mtime_ns).get(ticker)
-            if entry and entry["isin"] == identity[1]:
-                return entry if include_source else entry["description"]
+    with connect(read_only=True) as db:
+        identity = db.execute("SELECT eodhd_symbol,isin FROM symbology WHERE ticker=?", [ticker]).first()
+    symbol = identity[0] if identity else None
+    path = load_settings().paths.raw_dir / "eodhd" / "company-descriptions.json"
+    if identity and path.is_file():
+        entry = _saved_descriptions(path, path.stat().st_mtime_ns).get(ticker)
+        if entry and entry["isin"] == identity[1]:
+            return entry if include_source else entry["description"]
     if not symbol:
         return None
     try:

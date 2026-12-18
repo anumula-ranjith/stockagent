@@ -49,7 +49,7 @@ def main() -> list[ProbeResult]:
             if hasattr(ev, method):
                 try:
                     resp = getattr(ev, method)(
-                        ids=["AAPL-US"],
+                        ids=["RELIANCE-IN"],
                         event_types=["earnings"],
                         start_date=start.isoformat(),
                         end_date=end.isoformat(),

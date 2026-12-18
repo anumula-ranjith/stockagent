@@ -70,6 +70,13 @@ def summary(result):
 
 def run_stage(name, day, *, progress=None):
     settings = load_settings()
+    if name == "eod":
+        from stock_agents.jobs.pipelines import latest_session, _verified_close_ready
+        from stock_agents.storage.publication import scope
+        if scope.get() and day > latest_session() and _verified_close_ready(day):
+            # Import the audited exchange candles into this candidate before
+            # dependent stages, without requesting provisional broker bars.
+            return {**run_stage("validate", day), "method": "nse_bhavcopy"}
     if name == "preflight":
         from stock_agents.jobs.queue import _redis, redis_url
         _redis(redis_url()).ping()

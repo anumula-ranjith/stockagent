@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { SignInNotice, State } from "@/components/presentation";
 import { StockIdentity as StockTicker } from "@/components/stock-identity";
 import { TickerPicker } from "@/components/ticker-picker";
+import { PaperPrice } from "@/components/paper-price";
 import { useSession } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -157,9 +158,10 @@ export function PortfolioWorkspace() {
               <option value="buy">Buy</option><option value="sell">Sell</option><option value="deposit">Deposit cash</option><option value="withdrawal">Withdraw cash</option></select></label>
             <label className="field">Date<input type="date" required max={today()} value={tradeDate} onChange={e=>setTradeDate(e.target.value)}/></label>
             {kind==="buy"||kind==="sell" ? <>
-              <TickerPicker required value={ticker} onChange={setTicker}/>
+              <TickerPicker required value={ticker} onChange={value=>{setTicker(value);setPrice("");}}/>
               <label className="field">Shares<input required type="number" min="0.000001" step="any" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
               <label className="field">Price per share · ₹<input required type="number" min="0.0001" step="any" value={price} onChange={e=>setPrice(e.target.value)}/></label>
+              {tradeDate===today() && <PaperPrice ticker={ticker} onSelect={setPrice}/>}
               <label className="field">Fees · ₹<input required type="number" min="0" step="any" value={fees} onChange={e=>setFees(e.target.value)}/></label>
             </> : <label className="field">Amount · ₹<input required type="number" min="0.01" step="any" value={tradeAmount} onChange={e=>setTradeAmount(e.target.value)}/></label>}
             <label className={`field ${s.note}`}>Note<input maxLength={500} placeholder="Optional research or trade note" value={note} onChange={e=>setNote(e.target.value)}/></label>

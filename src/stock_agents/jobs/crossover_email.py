@@ -10,7 +10,9 @@ from sqlalchemy import text
 from stock_agents.common.mail import MailDeliveryError, deliver_message
 from stock_agents.jobs.queue import sync_engine
 
-RECIPIENTS = ("ranjith.a@goldenhillsindia.com",)
+QUANT = "quant@goldenhillsindia.com"
+QUANT_START = date(2026, 12, 18)
+RECIPIENTS = ("ranjith.a@goldenhillsindia.com", QUANT)
 
 
 def archive_report(engine, day, subject, plain, html):
@@ -22,7 +24,7 @@ def archive_report(engine, day, subject, plain, html):
 
 
 def dispatch(engine, day, recipient, *, retry_only=False):
-    if recipient not in RECIPIENTS:
+    if recipient not in RECIPIENTS or (recipient == QUANT and day < QUANT_START):
         return "ineligible"
     params = {"day": day, "recipient": recipient}
     with engine.begin() as conn:

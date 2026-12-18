@@ -51,7 +51,7 @@ def main() -> list[ProbeResult]:
                 results.append(ProbeResult("factset", endpoint, "error", note=f"no {method}"))
                 continue
             try:
-                resp = getattr(own, method)(ids=["AAPL-US"])
+                resp = getattr(own, method)(ids=["RELIANCE-IN"])
                 out = resp.to_dict() if hasattr(resp, "to_dict") else resp
                 fx = save_fixture("factset", endpoint.replace("/", "_"), out)
                 print(preview(out))

@@ -201,7 +201,7 @@ async def server_error(request: Request, _exc: Exception) -> JSONResponse:
 
 
 @app.get("/universe", response_model=list[UniverseRow], dependencies=[Depends(auth.require_market_data_user)])
-async def universe(db: OperationalDB) -> list[dict[str, Any]]:
+async def universe(db: OperationalDB, all_nse: bool = False) -> list[dict[str, Any]]:
     rows = await db.fetch(
         f"""SELECT s.ticker, s.eodhd_symbol, cl.sector, cl.industry, company.company_name
             FROM symbology s
@@ -216,10 +216,25 @@ async def universe(db: OperationalDB) -> list[dict[str, Any]]:
             ORDER BY s.ticker""",
         asof=date.today(),
     )
-    return [
+    stocks = [
         {"ticker": ticker, "symbol": symbol, "sector": sector, "industry": industry, "company_name": company_name}
         for ticker, symbol, sector, industry, company_name in rows
     ]
+    if all_nse:
+        from asyncio import to_thread
+        from stock_agents.ingest.nse_stocks import directory
+        listings = await to_thread(directory)
+        if listings:
+            from stock_agents.ingest.nse_live import snapshots
+            live = await to_thread(snapshots)
+            for item in listings:
+                quote = live.get(item["ticker"])
+                if quote and quote["isin"] == item["isin"] and (item["last_trade"] or "") < quote["date"]:
+                    item.update(live_price=quote["close"], live_time=quote["time"])
+            known = {r["ticker"]: r for r in stocks}
+            return [{**known.get(r["ticker"], {}), **r, "technical_only": r["ticker"] not in known}
+                    for r in listings]
+    return stocks
 
 
 CompanyDirectory = Annotated[list[dict], Depends(universe)]
@@ -253,12 +268,18 @@ async def prices(
         cutoff=date.today() - timedelta(days=days),
         today=date.today(),
     )
-    if not rows:
-        raise HTTPException(404, f"no prices for {ticker}")
-    return [
+    from asyncio import to_thread
+    from stock_agents.ingest.nse_stocks import append_live, history, live_quote
+    bars = [
         {"date": str(d), "open": o, "high": h, "low": lo, "close": cl, "adj_close": ac, "volume": v, "source": source}
         for d, o, h, lo, cl, ac, v, source in rows
     ]
+    if not bars:
+        bars = await to_thread(history, ticker, str(date.today() - timedelta(days=days)))
+    append_live(bars, await to_thread(live_quote, ticker.upper()))
+    if not bars:
+        raise HTTPException(404, f"no prices for {ticker}")
+    return bars
 
 
 def _news_timestamp(ts) -> str:
@@ -465,6 +486,3 @@ app.mount("/_admin/rq", admin_dashboard, name="rq-dashboard")
 # Static assets (styles.css, future bundled JS, favicon)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.add_middleware(ObserveRequests)
-
-from stock_agents.api import us_market
-app.include_router(us_market.router)

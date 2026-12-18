@@ -81,7 +81,7 @@ def _index_instruments(rows) -> dict[str, Instrument]:
         symbol = str(row.get("symbol") or "").strip().upper()
         ticker, _, series = symbol.rpartition("-")
         token = str(row.get("token") or "").strip()
-        if ticker and series in EQUITY_SERIES and token.isascii() and token.isdecimal():
+        if ticker and series in EQUITY_SERIES | {"SM", "SZ"} and token.isascii() and token.isdecimal():
             instrument = Instrument(ticker, symbol, token)
             by_ticker[ticker].add(instrument)
             by_token[token].add(instrument)

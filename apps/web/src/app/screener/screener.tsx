@@ -25,17 +25,17 @@ const day = (iso: string | null) => iso
   ? new Intl.DateTimeFormat("en-IN", {day: "numeric", month: "short", year: "numeric", timeZone: "UTC"}).format(new Date(iso))
   : "Unavailable";
 
-function resultsColumns(screen: ScreenFilters, us: boolean, provisional: boolean): ColumnDef<Row>[] {
+function resultsColumns(screen: ScreenFilters, provisional: boolean): ColumnDef<Row>[] {
   const values: [keyof Row, string][] = [
-    ["high_52w", us ? "Range high · $" : "Range high · ₹"], ["low_52w", us ? "Range low · $" : "Range low · ₹"],
-    ["close", us ? "Latest price · $" : "Complete EOD close · ₹"],
+    ["high_52w", "Range high · ₹"], ["low_52w", "Range low · ₹"],
+    ["close", "Complete EOD close · ₹"],
     ...(provisional ? [["latest_price", "Provisional price · ₹"], ["latest_volume", "Provisional volume"]] as [keyof Row, string][] : []),
     ["below_high_pct", "% below high"], ["below_low_pct", "% below low"],
     ["above_high_pct", "% above high"], ["above_low_pct", "% above low"],
     ["heikin_ashi_color", "Heikin Ashi candle"], ["heikin_ashi_transition", "Heikin Ashi turn"],
   ];
   return [{accessorKey: "ticker", header: "Ticker", cell: ({row}) =>
-    us ? <a href={`/us/stocks/${encodeURIComponent(row.original.ticker)}`}>{row.original.ticker}</a> : <StockTicker ticker={row.original.ticker} href={stockHref(row.original.ticker, {screen})}/>},
+    <StockTicker ticker={row.original.ticker} href={stockHref(row.original.ticker, {screen})}/>},
     {accessorKey: "cap", header: "Cap segment", cell: ({row}) => capLabels[row.original.cap ?? ""] ?? "—"},
     {accessorKey: "industry", header: "Industry", cell: ({row}) => row.original.industry ?? "—"},
     {id:"range_period", header:"Range period", cell:()=>"52 weeks"},
@@ -50,34 +50,34 @@ function resultsColumns(screen: ScreenFilters, us: boolean, provisional: boolean
   }}))];
 }
 
-export function Screener({us = false}: {us?: boolean} = {}) {
+export function Screener() {
   const session = useSession();
   if (session.isPending) return <State>Checking session…</State>;
   if (session.error) return <State error>{session.error.message}</State>;
-  if (!session.data) return <SignInNotice next={us ? "/us/screener" : "/screener"}>Sign in to screen the locally stored market data.</SignInNotice>;
-  return <AccountScreen us={us} key={String(us)+session.data.id} user={session.data.id}/>;
+  if (!session.data) return <SignInNotice next={"/screener"}>Sign in to screen the locally stored market data.</SignInNotice>;
+  return <AccountScreen key={session.data.id} user={session.data.id}/>;
 }
 
 // Restore normal filters without retaining invisible query/indicator conditions.
-function normalFilters(saved: ScreenFilters, us: boolean): ScreenFilters {
-  return {...marketDefaults(us), index_code:saved.index_code, cap:saved.cap,
+function normalFilters(saved: ScreenFilters): ScreenFilters {
+  return {...marketDefaults(), index_code:saved.index_code, cap:saved.cap,
     industry:saved.industry, fo_only:saved.fo_only, reference:saved.reference,
     distance:saved.distance, heikin_ashi_rule:saved.heikin_ashi_rule};
 }
 
-function AccountScreen({user, us}: {user: string; us: boolean}) {
-  const [applied, apply] = useState(() => normalFilters(savedScreen(user, us), us));
+function AccountScreen({user}: {user: string}) {
+  const [applied, apply] = useState(() => normalFilters(savedScreen(user)));
   const [draft, setDraft] = useState(applied);
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
-  const query = useQuery({...screenQuery(user, applied, us), placeholderData: keepPreviousData,
-    refetchInterval: us ? 120_000 : 30_000, refetchOnWindowFocus: "always"});
+  const query = useQuery({...screenQuery(user, applied), placeholderData: keepPreviousData,
+    refetchInterval: 30_000, refetchOnWindowFocus: "always"});
   function save(next: ScreenFilters) {
     setSearch("");
     if (JSON.stringify(applied) === JSON.stringify(next)) void query.refetch();
     else apply(next);
     try {
-      window.localStorage.setItem(screenStorageKey(user, us), JSON.stringify(next));
+      window.localStorage.setItem(screenStorageKey(user), JSON.stringify(next));
       setStatus("Filters saved in this browser.");
     } catch { setStatus("Filters applied for this visit. Browser storage is unavailable."); }
   }
@@ -92,8 +92,8 @@ function AccountScreen({user, us}: {user: string; us: boolean}) {
   const data = query.data;
   const rows = data?.rows.filter(r => r.ticker.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   return <div className={styles.layout}>
-    {!us && <AngelMarketStatus user={user}/>}
-    <UniverseFilters us={us} draft={draft} set={set} data={data}/>
+    {<AngelMarketStatus user={user}/>}
+    <UniverseFilters draft={draft} set={set} data={data}/>
     <form onSubmit={submit} className={styles.filter} onInvalidCapture={event=>{(event.target as HTMLElement).closest('details')?.setAttribute('open','');}}>
       <h2>Screen filters</h2>
       <fieldset><legend>52-week range</legend>
@@ -104,7 +104,7 @@ function AccountScreen({user, us}: {user: string; us: boolean}) {
         <p className={styles.note}>Compares the latest stored daily candle with the previous trading session. Doji candles do not count as a color change.</p>
       </fieldset>
       <div className={styles.actions}><Button type="submit">Save and apply</Button>
-        <Button type="button" variant="ghost" onClick={() => {const next = marketDefaults(us); setDraft(next); save(next);}}>Reset</Button></div>
+        <Button type="button" variant="ghost" onClick={() => {const next = marketDefaults(); setDraft(next); save(next);}}>Reset</Button></div>
       {status && <p role="status" className={styles.note}>{status}</p>}
     </form>
     <section className={styles.results} aria-label="Screen results" aria-busy={query.isFetching}>
@@ -113,28 +113,28 @@ function AccountScreen({user, us}: {user: string; us: boolean}) {
       {query.isError && <State error>{data ? "Refresh failed. Keeping the previous successful screen. " : ""}{query.error.message}</State>}
       {!data ? !query.isError && <State>Screening the selected universe…</State> : <>
         {data.screen_notice && <p role="status">{data.screen_notice}</p>}
-        {!us && data.provisional && <div className={styles.provisional} role="status">
+        {data.provisional && <div className={styles.provisional} role="status">
           <strong>Angel One · {day(data.provisional.trade_date)} · Provisional</strong>
           <p>{data.provisional.trade_date === indiaDay() ? "Today’s validated prices and session volumes are shown in the provisional columns." : "Showing the last successful provisional session; today’s validated capture is not available."} Pending a complete NSE EOD publication.</p>
           <p>Filters, range comparisons and indicators include this provisional candle. Captured {quoteTime(data.provisional.captured_at)}.</p>
         </div>}
         <div className={styles.stats}>
-          <div><span>{us ? "Latest price session" : "Screen price session"}</span><strong>{day(data.asof)}</strong>{data.priced > 0 && <span>{intradayLabel(data) ?? "Daily close"}</span>}</div>
+          <div><span>{"Screen price session"}</span><strong>{day(data.asof)}</strong>{data.priced > 0 && <span>{intradayLabel(data) ?? "Daily close"}</span>}</div>
           <div><span>Selected constituents</span><strong>{data.members}</strong></div>
           <div><span>Priced stocks</span><strong>{data.priced}</strong></div>
           <div><span>52-week range coverage</span><strong>{data.range_coverage}</strong></div>
         </div>
         <div className="surface">
-          <DataTable columns={resultsColumns(data.filters, us, !us && !!data.provisional)} data={rows} label={us ? "S&P 500 screener results" : "Nifty screener results"} empty="No constituents match these filters."
+          <DataTable columns={resultsColumns(data.filters, !!data.provisional)} data={rows} label={"Nifty screener results"} empty="No constituents match these filters."
             renderToolbar={sorted => <div className={styles.resultHead}>
               <div><h2>{rows.length} matching stocks</h2><p>Daily Heikin Ashi · {day(data.asof)}</p></div>
               <div className={styles.resultTools}><label className="field">Find a result<input type="search" value={search} placeholder="Ticker"
                 onChange={e => setSearch(e.target.value)}/></label>
-                {!us && <ResultSettings updating={query.isPlaceholderData} selection={{filters: data.filters, version: data.export_version,
+                {<ResultSettings updating={query.isPlaceholderData} selection={{filters: data.filters, version: data.export_version,
                   tickers: sorted.map(row => row.ticker), asof: data.asof}}/>}</div>
             </div>}/>
         </div>
-        <p className={styles.note}>The {us ? "latest price" : "screen price"} is compared with adjusted highs and lows from the preceding 52 calendar weeks, excluding that session so new highs and lows can match. A listing must span the window and cover at least 95% of observed sessions. Heikin Ashi uses daily OHLC prices. A dash means history is unavailable.</p>
+        <p className={styles.note}>The {"screen price"} is compared with adjusted highs and lows from the preceding 52 calendar weeks, excluding that session so new highs and lows can match. A listing must span the window and cover at least 95% of observed sessions. Heikin Ashi uses daily OHLC prices. A dash means history is unavailable.</p>
       </>}
     </section>
   </div>;

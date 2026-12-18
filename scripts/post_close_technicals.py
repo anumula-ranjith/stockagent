@@ -129,7 +129,15 @@ def run(requested=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--date", type=date.fromisoformat, help="Explicitly reprocess one closed NSE session")
-    return run(parser.parse_args().date)
+    code = run(parser.parse_args().date)
+    if code in (0, 2):
+        from stock_agents.ingest.nse_stocks import refresh
+        try:
+            refresh()
+        except Exception as exc:
+            print(f"NSE stock directory refresh failed ({type(exc).__name__})")
+            return 2
+    return code
 
 
 if __name__ == "__main__":

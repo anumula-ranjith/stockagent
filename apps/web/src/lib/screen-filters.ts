@@ -7,7 +7,7 @@ export function validDistance(value: string) {
 
 const screenSchema = z.object({
   session_scope: z.enum(['latest','today']).default('latest'),
-  index_code: z.string().regex(/^(?:NIFTY[A-Z0-9]{1,30}|SP500)$/),
+  index_code: z.string().regex(/^NIFTY[A-Z0-9]{1,30}$/),
   cap: z.enum(["", "large", "mid", "small"]),
   industry: z.string().max(150),
   fo_only: z.boolean(),
@@ -49,14 +49,14 @@ export function parseScreen(raw?: string | null): ScreenFilters | undefined {
   } catch { return; }
 }
 
-export const screenStorageKey = (user: string, us = false) => (us ? "sp500-screener:v1:" : "nifty-screener:v1:") + user;
-export const marketDefaults = (us: boolean) => us ? {...defaultScreen, index_code:"SP500"} : defaultScreen;
-export function savedScreen(user: string, us = false) {
+export const screenStorageKey = (user: string) => "nifty-screener:v1:" + user;
+export const marketDefaults = () => defaultScreen;
+export function savedScreen(user: string) {
   try {
-    const saved = parseScreen(window.localStorage.getItem(screenStorageKey(user, us)));
-    if (saved && (saved.index_code === "SP500") === us) return saved;
+    const saved = parseScreen(window.localStorage.getItem(screenStorageKey(user)));
+    if (saved) return saved;
   } catch { /* Browser storage may be unavailable. */ }
-  return marketDefaults(us);
+  return marketDefaults();
 }
 
 export function screenRequest(screen: ScreenFilters) {

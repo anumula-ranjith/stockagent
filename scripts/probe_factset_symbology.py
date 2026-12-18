@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _probe_util import ProbeResult, preview, require_env, save_fixture  # noqa: E402
 
-TICKERS = ["AAPL-US", "MSFT-US", "BRK.B-US"]
+TICKERS = ["RELIANCE-IN", "TCS-IN", "INFY-IN"]
 
 
 def _result(status: str, note: str = "", fixture: str | None = None, fields=None) -> ProbeResult:

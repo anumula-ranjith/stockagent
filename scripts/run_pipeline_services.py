@@ -20,6 +20,8 @@ def main():
     pool = "solo" if os.name == "nt" else "prefork"
     base = [sys.executable, "-m", "celery", "-A", "stock_agents.jobs.celery_app:app"]
     commands = {
+        "nse-live": ["-u", "-m", "stock_agents.ingest.nse_live"],
+        "nse-live-technicals": ["-u", "-m", "scripts.nse_live_technicals", "--watch"],
         "company-news-worker": ["worker", "-Q", "quantora-news", "-n", "news@%h", "--pool", pool, "-c", "1", "-l", "INFO"],
         "pipeline-worker": ["worker", "-Q", "quantora-pipelines", "-n", "pipeline@%h", "--pool", pool, "-c", "1", "-l", "INFO"],
         "pipeline-control": ["worker", "-Q", "quantora-control", "-n", "control@%h", "--pool", pool, "-c", "1", "-l", "INFO"],
@@ -61,7 +63,8 @@ def main():
                         if name in handles:
                             handles[name].close()
                         handles[name] = (logs / (name + ".log")).open("a", encoding="utf-8")
-                        children[name] = subprocess.Popen(base + args, cwd=root, stdout=handles[name], stderr=subprocess.STDOUT,
+                        command = ([sys.executable] if name.startswith("nse-live") else base) + args
+                        children[name] = subprocess.Popen(command, cwd=root, stdout=handles[name], stderr=subprocess.STDOUT,
                             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
                 time.sleep(5)
         finally:

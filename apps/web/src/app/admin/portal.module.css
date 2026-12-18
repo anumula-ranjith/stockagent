@@ -22,6 +22,28 @@
 
 .tabs { composes: segmented-controls from global; }
 
+.mailGrid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));
+  gap:16px;
+  margin:20px 0 24px;
+}
+.mailCard {
+  display:grid;
+  gap:10px;
+  align-content:start;
+  padding:18px;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:color-mix(in srgb,var(--accent) 4%,var(--panel));
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+.mailCard h3 { margin:0; }
+.mailCard:has([data-status=failed]) {
+  background:color-mix(in srgb,var(--short) 6%,var(--panel));
+}
+
 .cards {
   overflow:clip;
   border-radius:var(--radius);

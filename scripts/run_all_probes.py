@@ -22,7 +22,7 @@ from _probe_util import ProbeResult, banner  # noqa: E402
 # For a Nifty 200 strategy on NSE:
 #   - EODHD is the primary feed (prices, corporate actions, news, fundamentals).
 #   - FactSet Formula API cross-checks prices in INR.
-#   - FRED (US-centric), FINRA (US-only), Alpaca (US paper broker) are skipped;
+#   - FRED is skipped;
 #     Indian macro (RBI/MOSPI) and paper execution (Zerodha/Upstox) land later.
 PROBES = [
     ("EODHD (NSE)", probe_eodhd.main),

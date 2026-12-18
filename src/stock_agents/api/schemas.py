@@ -24,6 +24,12 @@ class HealthOut(BaseModel):
 
 # -------------------------------------------------------------- universe
 class UniverseRow(BaseModel):
+    official_close: float | None = None
+    live_price: float | None = None
+    live_time: str | None = None
+    series: str | None = None
+    last_trade: str | None = None
+    technical_only: bool = False
     company_name: str | None = None
     ticker: str
     symbol: str | None = None

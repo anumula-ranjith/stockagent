@@ -6,7 +6,7 @@ export const metadata = { title: "Stocks" };
 
 export default function StocksPage() {
   return <div className="shell workspace">
-    <PageTitle section="Universe" title="Stocks">Explore the NSE research universe by ticker, sector, and agent score.</PageTitle>
+    <PageTitle section="India" title="NSE stocks">Search main-board and SME companies. Open a stock to see its daily chart and 25 technical indicators.</PageTitle>
     <Suspense fallback={<State>Loading stocks…</State>}><StockTable/></Suspense>
   </div>;
 }

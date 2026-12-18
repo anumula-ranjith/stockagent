@@ -247,10 +247,18 @@ async def portfolio_symbols(portfolio_id: UUID, user: CurrentUser, session: Sess
 @router.get("/portfolio/{portfolio_id}/quotes")
 async def portfolio_quotes(portfolio_id: UUID, user: CurrentUser, session: Session):
     symbols = await portfolio_symbols(portfolio_id, user, session)
+    from stock_agents.ingest.nse_live import snapshots
+    cached = await run_in_threadpool(snapshots, symbols)
+    quotes = {t: {"price": b["close"], "trade_date": b["date"],
+                  "time": datetime.fromisoformat(b["time"]).strftime("%d-%b-%Y %H:%M:%S")}
+              for t, b in cached.items()}
+    missing = [ticker for ticker in symbols if ticker not in quotes]
     try:
-        quotes = await run_in_threadpool(quote_batch, symbols) if symbols else {}
+        if missing:
+            quotes.update(await run_in_threadpool(quote_batch, missing))
     except (AngelOneError, httpx.HTTPError):
-        raise HTTPException(503, "Angel One quotes unavailable") from None
+        if not quotes:
+            raise HTTPException(503, "Angel One quotes unavailable") from None
     checked = datetime.now(TZ)
     return {"checked_at": checked.isoformat(), "quotes": {
         ticker: quote for ticker, quote in quotes.items()

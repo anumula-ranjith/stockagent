@@ -1,6 +1,8 @@
 """Private manual portfolios and watchlists, priced from local EOD observations."""
 
+from asyncio import to_thread
 from bisect import bisect_right
+from types import SimpleNamespace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from time import monotonic
@@ -198,9 +200,24 @@ async def watchlist_for(session: AsyncSession, user_id: str, watchlist_id: UUID)
 
 async def known_ticker(session: AsyncSession, ticker: str) -> str:
     value = ticker.strip().upper()
-    if not value or len(value) > 40 or not await session.scalar(select(Symbology.ticker).where(Symbology.ticker == value)):
+    if not value or len(value) > 40:
         raise HTTPException(422, "Choose a ticker in the local securities directory")
+    if not await session.scalar(select(Symbology.ticker).where(Symbology.ticker == value)):
+        from stock_agents.ingest.nse_stocks import listing
+        if not await to_thread(listing, value):
+            raise HTTPException(422, "Choose a ticker in the local securities directory")
     return value
+
+
+async def register_listing(session, ticker):
+    """Satisfy the ledger FK without adding a stock to the ranked universe."""
+    from stock_agents.ingest.nse_stocks import listing
+    item = await to_thread(listing, ticker)
+    if item:
+        await session.execute(text("""
+            INSERT INTO public.symbology(ticker, isin, active) VALUES (:ticker, :isin, false)
+            ON CONFLICT (ticker) DO NOTHING
+        """), {"ticker": ticker, "isin": item["isin"]})
 
 
 async def quotes(session: AsyncSession, tickers: list[str]) -> dict[str, StoredQuote]:
@@ -233,6 +250,11 @@ async def quotes(session: AsyncSession, tickers: list[str]) -> dict[str, StoredQ
         for ticker, price_date, close in await read(missing, "date < :cutoff"):
             if price_date is not None and len(grouped[ticker]) < 2 and all(day != price_date for day, _ in grouped[ticker]):
                 grouped[ticker].append((price_date, close))
+    from stock_agents.ingest.nse_stocks import history
+    for ticker, values in grouped.items():
+        if not values:
+            bars = await to_thread(history, ticker)
+            values.extend((date.fromisoformat(b["date"]), b["close"]) for b in reversed(bars[-2:]))
     result = {}
     for ticker, values in grouped.items():
         last = values[0] if values else None
@@ -340,6 +362,9 @@ async def portfolio_detail(portfolio_id: UUID, user: CurrentUser, session: Sessi
             WHERE p.id = 1 AND p.trade_date <= :today AND jsonb_exists(p.payload, t.ticker)
         """), {"tickers": list(prices), "today": today()})
         captured = {row.ticker: row for row in snapshots}
+        from stock_agents.ingest.nse_live import snapshots as stock_snapshots
+        for ticker, bar in (await to_thread(stock_snapshots, list(prices))).items():
+            captured[ticker] = SimpleNamespace(trade_date=date.fromisoformat(bar["date"]), price=bar["close"])
     holdings = []
     market_value = 0.0
     unrealized = 0.0
@@ -435,6 +460,8 @@ async def add_entry(portfolio_id: UUID, body: EntryInput, user: CurrentUser, ses
     entry.portfolio_id = account.id
     entries = await entries_for(session, account.id)
     valid_ledger([*entries, entry])
+    if entry.ticker:
+        await register_listing(session, entry.ticker)
     session.add(entry)
     await session.commit()
     return EntryOut(id=entry.id, kind=entry.kind, trade_date=entry.trade_date, ticker=entry.ticker,
@@ -514,6 +541,7 @@ async def save_watch_item(watchlist_id: UUID, ticker: str, body: WatchItemInput,
     ticker = await known_ticker(session, ticker)
     item = await session.get(WatchlistItem, (watchlist.id, ticker))
     if item is None:
+        await register_listing(session, ticker)
         item = WatchlistItem(watchlist_id=watchlist.id, ticker=ticker)
         session.add(item)
     item.note = body.note.strip() if body.note else None
@@ -587,6 +615,7 @@ async def update_watchlist_memberships(ticker: str, body: WatchlistSelection, us
         raise HTTPException(422, "Choose at least one change")
     added = removed = 0
     if ids:
+        await register_listing(session, ticker)
         inserted = await session.scalars(insert(WatchlistItem).values([
             {"watchlist_id": list_id, "ticker": ticker} for list_id in ids
         ]).on_conflict_do_nothing(index_elements=["watchlist_id", "ticker"]).returning(WatchlistItem.watchlist_id))

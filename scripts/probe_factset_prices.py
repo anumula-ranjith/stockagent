@@ -49,7 +49,7 @@ def main() -> list[ProbeResult]:
             if hasattr(papi, method):
                 try:
                     resp = getattr(papi, method)(
-                        ids=["AAPL-US"],
+                        ids=["RELIANCE-IN"],
                         start_date=start.isoformat(),
                         end_date=end.isoformat(),
                         frequency="D",

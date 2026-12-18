@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stock-agents"
 version = "0.1.0"
-description = "Four-agent ranking, portfolio and backtesting system for US large caps."
+description = "Four-agent ranking, portfolio and backtesting system for NSE equities."
 requires-python = ">=3.11"
 dependencies = [
   "torch>=2.6,<3",
@@ -47,7 +47,7 @@ dependencies = [
   "plotly>=5.18",
   "matplotlib>=3.8",
   # External brokers / vendors (optional at import time; see sources/*.py):
-  #   alpaca-py, fds.sdk.FactSetFundamentals, fds.sdk.FactSetEstimates,
+  #   fds.sdk.FactSetFundamentals, fds.sdk.FactSetEstimates,
   #   fds.sdk.FactSetPrices, fds.sdk.FactSetOwnership, fds.sdk.Symbology,
   #   fds.sdk.EventsandTranscripts, fds.sdk.utils
 ]

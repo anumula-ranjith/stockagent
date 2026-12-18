@@ -88,14 +88,36 @@ class PipelineBusy(Exception):
     pass
 
 
+def _verified_close_ready(day):
+    """Allow a manual daily run before 18:30 only after the official archive audit."""
+    now = datetime.now(TZ)
+    if day != now.date():
+        return False
+    schedule = market_calendar().schedule(day, day)
+    if schedule.empty or now < schedule.market_close.iloc[-1]:
+        return False
+    with sync_engine().connect() as conn:
+        report = conn.scalar(text(
+            "SELECT report FROM public.technical_coverage_reports WHERE session=:day"
+        ), {"day": day})
+    audit = (report or {}).get("history_status") or {}
+    return (bool(report) and report.get("session") == day.isoformat()
+            and audit.get("status") == "complete" and audit.get("latest_official_pending") == []
+            and audit.get("members", 0) > 0 and audit["members"] == report.get("universe"))
+
+
 def submit(pipeline, day, key, *, user_id=None, trigger="manual", parent_id=None):
     if pipeline not in PIPELINES:
         raise ValueError("Unsupported pipeline")
     if pipeline == "angel_live":
         if day != datetime.now(TZ).date():
             raise ValueError("Live quotes require today's India trading date")
-    elif day > latest_session() or day < latest_session() - timedelta(days=31):
-        raise ValueError("Choose a completed trading session within the last 31 days")
+    else:
+        last = latest_session()
+        if day < last - timedelta(days=31) or (day > last and not (
+            pipeline == "daily" and trigger == "manual" and _verified_close_ready(day)
+        )):
+            raise ValueError("Choose a completed trading session within the last 31 days")
     if market_calendar().valid_days(day, day).empty:
         raise ValueError("Choose an NSE trading session")
     table = PipelineRun.__table__
